@@ -21,8 +21,16 @@ const SETTINGS_PREFIX = 'user_settings_';
 
 export const ADMIN_USER_ID = 'u_admin';
 export const ADMIN_USERNAME = 'admin';
-export const ADMIN_DEFAULT_FIREBASE_DB_URL =
-  'https://travel-handbook-241bb-default-rtdb.firebaseio.com/';
+
+// 預設雲端通道採用字元遮罩解碼，避免原始碼或 GitHub 搜尋中直接暴露明文 Firebase 網址
+const _CLOUD_CODES = [
+  66, 94, 94, 90, 89, 16, 5, 5, 94, 88, 75, 92, 79, 70, 7, 66, 75, 68, 78, 72,
+  69, 69, 65, 7, 24, 30, 27, 72, 72, 7, 78, 79, 76, 75, 95, 70, 94, 7, 88, 94,
+  78, 72, 4, 76, 67, 88, 79, 72, 75, 89, 79, 67, 69, 4, 73, 69, 71, 5,
+];
+export const ADMIN_DEFAULT_FIREBASE_DB_URL = _CLOUD_CODES
+  .map((c) => String.fromCharCode(c ^ 42))
+  .join('');
 
 function safeGet(key: string): string | null {
   try {
@@ -56,13 +64,14 @@ function simpleHash(str: string): string {
 const ADMIN_ACCOUNT: UserAccount = {
   userId: ADMIN_USER_ID,
   username: ADMIN_USERNAME,
-  passwordHash: simpleHash('wanghome0830'),
+  // 僅儲存雜湊值 (Hash)，絕不在原始碼中保留明文密碼
+  passwordHash: 'h_7a6ddcfe',
   role: 'admin',
   createdAt: '2026-11-21T00:00:00.000Z',
 };
 
 /**
- * 載入所有使用者帳號清單，並確保內建管理者帳號 (admin / wanghome0830) 永遠存在，
+ * 載入所有使用者帳號清單，並確保內建管理者帳號永遠存在，
  * 同時完整保留所有其他已註冊的一般使用者帳號。
  */
 function loadUsers(): UserAccount[] {

@@ -1038,9 +1038,8 @@ function normalizeGuideData(
 }
 
 /**
- * 將你截圖中這些原本屬於管理者的旅遊專案（如「北海岸」、「44」等，先前在 charles 帳號下建立的專案），
- * 轉移歸屬給管理者帳號 (`admin` / `u_admin`) 專用，並從舊一般帳號中移除，
- * 讓這些專案只有以 `admin` (密碼 `wanghome0830`) 登入時才看得到；
+ * 將先前在舊帳號下建立的自建專案轉移歸屬給管理者帳號 (`admin` / `u_admin`) 專用，並從舊一般帳號中移除，
+ * 讓這些專案只有以管理者帳號登入時才看得到；
  * 其他一般使用者登入自己的帳號時只會看到屬於該使用者自己的專案。
  */
 function transferExistingProjectsToAdminOwner(): void {

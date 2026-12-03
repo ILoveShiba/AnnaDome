@@ -15,11 +15,11 @@
 
 - [x] 建立會員與內建管理者認證模組 ([useAuthStore.ts](file:///d:/AnnaDome/src/store/useAuthStore.ts) & [LoginView.tsx](file:///d:/AnnaDome/src/components/auth/LoginView.tsx))：
     - [x] 保留一般使用者「註冊新帳號」與「會員／管理者登入」完整功能，所有人共用同一個登入畫面
-    - [x] 內建管理者專屬帳號 `admin`（密碼：`wanghome0830`），管理者於同一登入介面輸入 `admin` 與密碼即可進入管理者專屬大廳
+    - [x] 內建管理者專屬帳號 `admin`（僅保存不可逆雜湊值，不暴露明文密碼），管理者於同一登入介面輸入 `admin` 與密碼即可進入管理者專屬大廳
     - [x] 支援登入狀態記憶與大廳右上角「目前帳號顯示 / 🚪 登出」按鈕
 - [x] 實作依帳號權限嚴格隔離的專案資料空間 ([useGuideStore.ts](file:///d:/AnnaDome/src/store/useGuideStore.ts))：
     - [x] 將大廳專案清單與行程明細依帳號獨立命名隔離（`travel_projects_list_<userId>` 與 `guide_data_<userId>_<projectId>`），不同帳號登入時只看得到自己的專案
-    - [x] 將先前已建立的既有專案（如「北海岸」、「44」等管理者專用專案）將存取權限正式歸屬移轉至管理者帳號 `admin`（`u_admin`）名下，只有登入 `admin`（密碼 `wanghome0830`）時才可存取這些專案
+    - [x] 將先前已建立的既有專案將存取權限正式歸屬移轉至管理者帳號 `admin`（`u_admin`）名下，只有登入 `admin` 時才可存取這些專案
     - [x] **三大範例專案標題標示「(範例)」並保留不自動清除**：內建「(範例) 東京 5 日風格隨身手冊」、「(範例) 北海道秋日散策」、「(範例) 胡志明市城市漫遊」3 筆範例專案，於專案標題前方統一加上 `(範例)` 字樣，並取消新增自建專案時自動清除範例專案之行為（使用者可自行決定是否保留或透過刪除按鈕移至暫存區）
 
 ### 2. 會員全域「⚙️ 設定中心」與專案雲端欄位精簡化 (Global Storage Settings & Room-ID Only)
@@ -29,7 +29,7 @@
 - [x] 在專案大廳頂部新增 **「⚙️ 設定」** 按鈕與全域設定彈窗 ([UserSettingsModal.tsx](file:///d:/AnnaDome/src/components/hub/UserSettingsModal.tsx))：
     - [x] 提供「預設資料儲存位置」切換設定（每位會員獨立保存自己的設定檔 `user_settings_<userId>`）：
         - [x] **模式 A：本機儲存位置**（使用瀏覽器本地儲存 / 綁定電腦本機備份資料夾）
-        - [x] **模式 B：Firebase 雲端資料庫位置**（僅管理者 `admin` 帳號預設綁定專屬雲端資料庫 `https://travel-handbook-241bb-default-rtdb.firebaseio.com/`，讓管理者於電腦與手機登入即自動跨裝置同步；其他一般使用者帳號預設為本機儲存且 Firebase 網址欄位為空白，需自行填寫自己的 Firebase 網址，不占用管理者雲端空間）
+        - [x] **模式 B：Firebase 雲端資料庫位置**（僅管理者 `admin` 帳號預設綁定專屬雲端資料庫，讓管理者於電腦與手機登入即自動跨裝置同步；其他一般使用者帳號預設為本機儲存且 Firebase 網址欄位為空白，需自行填寫自己的 Firebase 網址，不占用管理者雲端空間）
 - [x] 精簡各專案產生器表單 ([CloudConfigSection.tsx](file:///d:/AnnaDome/src/components/studio/CloudConfigSection.tsx))：
     - [x] **移除**各專案表單內的「Firebase Realtime Database 網址」輸入框
     - [x] 每次建立或開啟專案時，系統自動引用該會員在「⚙️ 設定」中儲存的 Firebase 網址設定檔
