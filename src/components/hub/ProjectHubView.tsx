@@ -1,7 +1,8 @@
 import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { useGuideStore } from '../../store/useGuideStore';
-import { useAuthStore } from '../../store/useAuthStore';
+import { useAuthStore, isGoogleUserId } from '../../store/useAuthStore';
 import { ProjectMeta } from '../../types/guide';
+import { AdminMembersPanel } from './AdminMembersPanel';
 import {
   compressImageFileToDataUrl,
   PRESET_COVERS,
@@ -31,6 +32,7 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
   const projects = useGuideStore((s) => s.projects);
   const trashedProjects = useGuideStore((s) => s.trashedProjects);
   const hubTab = useGuideStore((s) => s.hubTab);
+  const setHubTab = useGuideStore((s) => s.setHubTab);
   const openProjectInGenerator = useGuideStore((s) => s.openProjectInGenerator);
   const openProjectInPreviewModal = useGuideStore((s) => s.openProjectInPreviewModal);
   const createNewBlankTripAndEnter = useGuideStore((s) => s.createNewBlankTripAndEnter);
@@ -329,22 +331,28 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
     );
   };
 
-  const showActiveSection = hubTab === 'all' || hubTab === 'active';
+  const isAdmin = currentUser?.role === 'admin';
+  const isGoogleUser = isGoogleUserId(currentUser?.userId);
+  const showMembersTab = isAdmin && hubTab === 'members';
+  const showActiveSection = !showMembersTab && (hubTab === 'all' || hubTab === 'active');
   const showSharedSection =
-    (hubTab === 'all' && sharedWithMeProjects.length > 0) || hubTab === 'shared';
-  const showCompletedSection = hubTab === 'all' || hubTab === 'completed';
-  const showTrashSection = hubTab === 'all' || hubTab === 'trash';
+    !showMembersTab &&
+    ((hubTab === 'all' && sharedWithMeProjects.length > 0) || hubTab === 'shared');
+  const showCompletedSection = !showMembersTab && (hubTab === 'all' || hubTab === 'completed');
+  const showTrashSection = !showMembersTab && (hubTab === 'all' || hubTab === 'trash');
 
   const pageHeading =
-    hubTab === 'active'
-      ? '🧳 籌備專案'
-      : hubTab === 'shared'
-        ? '🤝 共編專案'
-        : hubTab === 'completed'
-          ? '📜 典藏專案'
-          : hubTab === 'trash'
-            ? '🗑️ 刪除暫存區'
-            : '✈️ 旅遊手冊管理中心';
+    showMembersTab
+      ? '🛡️ 會員管理中心'
+      : hubTab === 'active'
+        ? '🧳 籌備專案'
+        : hubTab === 'shared'
+          ? '🤝 共編專案'
+          : hubTab === 'completed'
+            ? '📜 典藏專案'
+            : hubTab === 'trash'
+              ? '🗑️ 刪除暫存區'
+              : '✈️ 旅遊手冊管理中心';
 
   return (
     <div id="hub-view" className="min-h-screen bg-slate-50 px-4 pt-5 pb-20 no-print">
@@ -363,10 +371,20 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
               </button>
             )}
             <span className="inline-flex items-center gap-1.5 font-bold bg-blue-600/30 border border-blue-400/40 text-blue-200 px-2.5 py-1 rounded-full">
+              {currentUser?.avatarUrl && (
+                <img
+                  src={currentUser.avatarUrl}
+                  alt={currentUser.username}
+                  referrerPolicy="no-referrer"
+                  className="w-4 h-4 rounded-full border border-blue-300/60 shrink-0"
+                />
+              )}
               <span>
-                {currentUser?.username === 'admin'
+                {currentUser?.role === 'admin'
                   ? `🛡️ 管理者：${currentUser?.username}`
-                  : `👤 會員：${currentUser?.username}`}
+                  : currentUser?.authProvider === 'google'
+                    ? `G 會員：${currentUser?.username}`
+                    : `👤 會員：${currentUser?.username}`}
               </span>
             </span>
 
@@ -374,7 +392,11 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
               {settings.storageMode === 'firebase' ? (
                 <span>
                   ☁️ 雲端儲存{' '}
-                  {settings.firebaseDbUrl ? '(已連線)' : '(未設定)'}
+                  {settings.firebaseDbUrl
+                    ? '(已連線)'
+                    : isGoogleUser
+                      ? '(免費跨裝置同步)'
+                      : '(未設定)'}
                 </span>
               ) : (
                 <span>
@@ -388,6 +410,20 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setHubTab(showMembersTab ? 'all' : 'members')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer border ${
+                  showMembersTab
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-400'
+                    : 'bg-slate-800 hover:bg-slate-700 text-emerald-300 border-slate-700'
+                }`}
+              >
+                <span>{showMembersTab ? '🏠 返回專案大廳' : '🛡️ 會員管理'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setSettingsModalOpen(true)}
@@ -398,7 +434,7 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
 
             <button
               type="button"
-              onClick={logout}
+              onClick={() => logout()}
               className="bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800/60 px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>🚪 登出</span>
@@ -414,7 +450,8 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {!showMembersTab && (
+            <div className="flex flex-wrap items-center gap-2">
             {/* 專案排序下拉選單與正序／倒序切換 */}
             <div className="flex items-center gap-1.5 bg-white border-[1.5px] border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700">
               <span className="text-slate-500">🔃 排序：</span>
@@ -478,7 +515,11 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
               <span>➕ 開啟新旅程</span>
             </button>
           </div>
+          )}
         </div>
+
+        {/* 管理者專屬：🛡️ 會員管理面板 */}
+        {showMembersTab && <AdminMembersPanel />}
 
         {/* 籌備與進行中專案 */}
         {showActiveSection && (

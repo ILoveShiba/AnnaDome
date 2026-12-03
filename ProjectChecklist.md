@@ -138,6 +138,10 @@
         - [x] 旅伴以「訪客共編」或「會員帳號」進入共編房間或推播更新時，自動登記名稱、身分（`👋 訪客` / `👤 會員`）與最後活躍時間（自動去重且不將主人自己列入）
         - [x] 僅於編輯器【共編設定】標題列旁提供預設收合的 **`👥 共編人清單 (N) ▼`** 按鈕（大廳卡片維持單純的 `【共編中】 ID: ...` 提醒，不在大廳放共編清單）；平時完全收起不占版面，點擊後展開名單並支援主人點選 **`✕ 移除`** 踢除特定共編者
     - [x] 底層 Firebase 網址對一般會員與訪客完全隱藏（新會員仍可於「⚙️ 設定」自訂自己的 Firebase），並具備雲端空間自動瘦身保護（非 `admin` 帳號於 `/shared_rooms/` 共編時自動剔除大型 Base64 圖片，每間共編房僅約 4KB）
+- [x] **Firebase Auth Google 帳號登入（方案 B）＋ 免費瘦身版跨裝置同步 ＋ 管理者專屬「🛡️ 會員管理中心」** ([firebaseAuth.ts](file:///d:/AnnaDome/src/services/firebaseAuth.ts)、[memberRegistry.ts](file:///d:/AnnaDome/src/services/memberRegistry.ts)、[AdminMembersPanel.tsx](file:///d:/AnnaDome/src/components/hub/AdminMembersPanel.tsx)、[LoginView.tsx](file:///d:/AnnaDome/src/components/auth/LoginView.tsx)、[HeaderBar.tsx](file:///d:/AnnaDome/src/components/studio/HeaderBar.tsx)、[useAuthStore.ts](file:///d:/AnnaDome/src/store/useAuthStore.ts)、[hubCloudSync.ts](file:///d:/AnnaDome/src/services/hubCloudSync.ts))：
+    - [x] **純前端動態載入 Firebase Auth Google 登入**：以字元遮罩編碼保存 Web App 設定，零明文暴露；支援一般登入頁、共編邀請室 (`?room=xxx`) 與訪客編輯器「✨ 註冊新帳號」一鍵 Google 升級；自動偵測 `file://` 與 LINE/IG/FB 內建瀏覽器提供友善提示，彈窗被擋自動降級為 Redirect
+    - [x] **Google 會員預設啟用「免費跨裝置雲端同步（瘦身版）」**：以不可變 `g_<uid>` 隔離儲存於 `/user_workspaces/g_<uid>.json`，自動過濾 Base64 大圖維持輕量，且於「⚙️ 設定」完全隱藏管理者資料庫網址（會員仍可選填自訂 Firebase 覆蓋）
+    - [x] **管理者 (`admin`) 專屬「🛡️ 會員管理中心」**：左側選單與大廳頂部列專屬入口，支援即時檢視總註冊人數、Google 登入數、啟用／停用人數與每人雲端專案數；提供搜尋／狀態篩選、**「🚫 停用／✅ 解除停用」**（停用後前端啟動與定期巡檢立即強制登出阻擋）、**「🗑️ 清資料並停用」**、**「✕ 移除名冊與雲端資料」** 及 Firebase Console 捷徑
 
 </details>
 

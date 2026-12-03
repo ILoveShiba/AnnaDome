@@ -24,6 +24,7 @@ import { useGuideStore } from './store/useGuideStore';
 import { useAuthStore } from './store/useAuthStore';
 import { useAutoSave } from './hooks/useAutoSave';
 import { useCloudSync } from './hooks/useCloudSync';
+import { checkMemberDisabledStatus } from './services/memberRegistry';
 
 export const App: React.FC = () => {
   const [dragDayIdx, setDragDayIdx] = useState<number | null>(null);
@@ -46,6 +47,7 @@ export const App: React.FC = () => {
   });
 
   const currentUser = useAuthStore((s) => s.currentUser);
+  const logout = useAuthStore((s) => s.logout);
   const reloadProjectsForUser = useGuideStore((s) => s.reloadProjectsForUser);
   const joinSharedRoomProject = useGuideStore((s) => s.joinSharedRoomProject);
 
@@ -68,6 +70,27 @@ export const App: React.FC = () => {
 
   // 追蹤目前編輯中的章節以凸顯外框與錨點列高亮
   usePreviewSync(activeView, setActiveSectionId);
+
+  // 啟動與視窗聚焦時檢查一般會員是否已被管理者停用，若停用則立即強制登出並提示
+  useEffect(() => {
+    if (!currentUser || currentUser.role === 'admin' || currentUser.role === 'guest') {
+      return;
+    }
+    const verifyAccess = () => {
+      checkMemberDisabledStatus(currentUser.userId).then((res) => {
+        if (res.disabled) {
+          logout('您的帳號已被管理者停用，系統已自動登出；如有疑問請聯繫管理者。');
+        }
+      });
+    };
+    verifyAccess();
+    window.addEventListener('focus', verifyAccess);
+    const timer = window.setInterval(verifyAccess, 60000);
+    return () => {
+      window.removeEventListener('focus', verifyAccess);
+      window.clearInterval(timer);
+    };
+  }, [currentUser?.userId, currentUser?.role, logout]);
 
   useEffect(() => {
     if (!currentUser) return;

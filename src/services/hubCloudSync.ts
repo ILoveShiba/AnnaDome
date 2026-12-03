@@ -1,4 +1,5 @@
 import { ProjectMeta, TravelGuideData } from '../types/guide';
+import { updateMemberProjectCount } from './memberRegistry';
 
 export interface CloudWorkspacePayload {
   userId: string;
@@ -8,36 +9,75 @@ export interface CloudWorkspacePayload {
   guidesMap: Record<string, TravelGuideData>;
 }
 
-function buildUserWorkspaceEndpoint(firebaseDbUrl: string, username: string): string | null {
+/**
+ * 計算使用者雲端空間索引鍵：
+ * - Google 帳號統一以不可變的 userId (g_<uid>) 儲存，避免重名或改名衝突
+ * - 既有 admin 與一般本地帳號維持 username.toLowerCase()，100% 向下相容既有雲端資料
+ */
+export function resolveWorkspaceCloudKey(userId: string, username: string): string {
+  if (userId && userId.startsWith('g_')) {
+    return userId.trim().toLowerCase();
+  }
+  return (username || userId || 'guest').trim().toLowerCase();
+}
+
+function stripBase64Image(url?: string): string {
+  const val = (url || '').trim();
+  if (!val) return '';
+  if (val.toLowerCase().startsWith('data:image/')) {
+    return '';
+  }
+  return val;
+}
+
+function buildUserWorkspaceEndpoint(firebaseDbUrl: string, workspaceKey: string): string | null {
   const trimmed = (firebaseDbUrl || '').trim();
   if (!trimmed) return null;
   let base = trimmed;
   if (!base.endsWith('/')) base += '/';
-  const safeUserKey = encodeURIComponent(username.trim().toLowerCase());
+  const safeUserKey = encodeURIComponent(workspaceKey.trim().toLowerCase());
   return `${base}user_workspaces/${safeUserKey}.json`;
 }
 
 /**
  * 將該會員的「專案大廳卡片清單」與「所有子專案完整明細」一鍵推播備份至 Firebase 雲端
+ * - slimMode 為 true 時（Google 會員使用系統免費雲端同步），自動過濾大型 Base64 圖片以節省雲端流量
  */
 export async function pushEntireHubToFirebase(
   firebaseDbUrl: string,
   userId: string,
   username: string,
   projects: ProjectMeta[],
-  getProjectDataById: (id: string) => TravelGuideData | null
+  getProjectDataById: (id: string) => TravelGuideData | null,
+  options?: { slimMode?: boolean }
 ): Promise<{ ok: boolean; message: string }> {
-  const endpoint = buildUserWorkspaceEndpoint(firebaseDbUrl, username);
+  const workspaceKey = resolveWorkspaceCloudKey(userId, username);
+  const endpoint = buildUserWorkspaceEndpoint(firebaseDbUrl, workspaceKey);
   if (!endpoint) {
     return { ok: false, message: '請先在設定中填寫有效的 Firebase Realtime Database 網址！' };
   }
 
+  const slimMode = Boolean(options?.slimMode);
+
   try {
+    const cleanedProjects: ProjectMeta[] = slimMode
+      ? projects.map((p) => ({
+          ...p,
+          cover: stripBase64Image(p.cover),
+        }))
+      : projects;
+
     const guidesMap: Record<string, TravelGuideData> = {};
     for (const p of projects) {
       const data = getProjectDataById(p.id);
       if (data) {
-        guidesMap[p.id] = data;
+        guidesMap[p.id] = slimMode
+          ? {
+              ...data,
+              firebaseDbUrl: '',
+              coverUrl: stripBase64Image(data.coverUrl),
+            }
+          : data;
       }
     }
 
@@ -45,7 +85,7 @@ export async function pushEntireHubToFirebase(
       userId,
       username,
       updatedAt: new Date().toISOString(),
-      projects,
+      projects: cleanedProjects,
       guidesMap,
     };
 
@@ -59,9 +99,17 @@ export async function pushEntireHubToFirebase(
       throw new Error(`HTTP ${res.status}`);
     }
 
+    // 非管理者帳號同步更新管理者會員名冊上的專案數量
+    if (userId && userId !== 'u_admin' && !userId.startsWith('guest_')) {
+      const ownCount = projects.filter((p) => !p.isSharedWithMe).length;
+      updateMemberProjectCount(userId, ownCount).catch(() => {});
+    }
+
     return {
       ok: true,
-      message: `已成功將帳號「${username}」的大廳與全部 ${projects.length} 筆旅遊專案同步至 Firebase 雲端！`,
+      message: slimMode
+        ? `已透過免費跨裝置雲端（瘦身版）同步全部 ${projects.length} 筆旅遊專案！`
+        : `已成功將帳號「${username}」的大廳與全部 ${projects.length} 筆旅遊專案同步至 Firebase 雲端！`,
     };
   } catch (err) {
     console.warn('Firebase Hub Push Error:', err);
@@ -77,13 +125,15 @@ export async function pushEntireHubToFirebase(
  */
 export async function pullEntireHubFromFirebase(
   firebaseDbUrl: string,
-  username: string
+  username: string,
+  userId?: string
 ): Promise<{
   ok: boolean;
   payload?: CloudWorkspacePayload;
   message: string;
 }> {
-  const endpoint = buildUserWorkspaceEndpoint(firebaseDbUrl, username);
+  const workspaceKey = resolveWorkspaceCloudKey(userId || '', username);
+  const endpoint = buildUserWorkspaceEndpoint(firebaseDbUrl, workspaceKey);
   if (!endpoint) {
     return { ok: false, message: '請先在設定中填寫有效的 Firebase Realtime Database 網址！' };
   }

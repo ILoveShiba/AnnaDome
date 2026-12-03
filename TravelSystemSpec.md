@@ -185,6 +185,10 @@ d:\AnnaDome\
      2. **全層級手風琴互斥展開**：點開某一項時同層其他項自動收合——涵蓋編輯區 3 層（`共編設定` ＋ 9 大章節、`Day 1/2/3...`、`景點 #1/#2...`）與即時預覽 2 層（大章節、`Day 1/2/3...`）；新增天數或新增景點自動展開新項目；手動「全部展開」與 PDF 列印不受限制。
      3. **新增／上傳類動作按鈕統一（暖陶磚紅 `#c86d51`）**：將 `📁 上傳照片`、`+ 新增去程航班`、`+ 新增回程航班`、`+ 新增飯店`、`+ 新增天數`、`+ 新增景點時段`、`+ 新增購物項目`、`+ 新增優惠券`、`+ 新增票券 / 文件` 統一為 `bg-[#c86d51] hover:bg-[#b55e43] text-white`。
      4. 第二層子區塊（去程／回程航班與航段卡、飯店卡、每日行程 DayCard、景點 SpotCard、購物列、優惠券卡、票券卡）全面加入亮藍聚焦外框 (`focus-within:border-blue-500 ring-2`)，並大幅縮減即時預覽外框間距與內距。
+9. **Firebase Auth Google 登入（方案 B）、Google 會員免費跨裝置同步（瘦身版）與管理者「🛡️ 會員管理中心」**：
+   * **動態載入 Firebase Auth SDK**（[firebaseAuth.ts](file:///d:/AnnaDome/src/services/firebaseAuth.ts)）：Web App 設定以字元遮罩編碼避免明文暴露；優先 `signInWithPopup`（彈窗遭擋自動降級 `signInWithRedirect` 並於返回頁自動接續），內建 `file://` 與 LINE/IG/FB 內建瀏覽器 (WebView) 偵測提示；支援一般登入頁、共編邀請室 (`?room=xxx`) 與訪客「✨ 註冊新帳號」一鍵綁定 Google 升級（[LoginView.tsx](file:///d:/AnnaDome/src/components/auth/LoginView.tsx)、[HeaderBar.tsx](file:///d:/AnnaDome/src/components/studio/HeaderBar.tsx)）。
+   * **Google 會員獨立空間與瘦身版跨裝置同步**（[useAuthStore.ts](file:///d:/AnnaDome/src/store/useAuthStore.ts)、[hubCloudSync.ts](file:///d:/AnnaDome/src/services/hubCloudSync.ts)、[UserSettingsModal.tsx](file:///d:/AnnaDome/src/components/hub/UserSettingsModal.tsx)）：Google 會員以不可變 `g_<uid>` 獨立儲存於 `/user_workspaces/g_<uid>.json`，預設啟用瘦身版雲端同步（自動過濾 `data:image/` Base64 大圖、保留圖片網址），且於設定介面隱藏管理者資料庫網址（`admin` 帳號維持原本帳密登入與 `/user_workspaces/admin.json` 不受影響）。
+   * **管理者專屬「🛡️ 會員管理中心」**（[memberRegistry.ts](file:///d:/AnnaDome/src/services/memberRegistry.ts)、[AdminMembersPanel.tsx](file:///d:/AnnaDome/src/components/hub/AdminMembersPanel.tsx)、[LeftSidebar.tsx](file:///d:/AnnaDome/src/components/layout/LeftSidebar.tsx)、[ProjectHubView.tsx](file:///d:/AnnaDome/src/components/hub/ProjectHubView.tsx)）：於 `/registered_users/<userId>.json` 自動登記會員名稱、Email、頭像、登入方式、首登／最後上線時間與專案數；僅 `admin` 可檢視總人數與名單，並支援一鍵「🚫 停用／✅ 解除停用」（[App.tsx](file:///d:/AnnaDome/src/App.tsx) 啟動與聚焦巡檢偵測到停用立即自動登出阻擋）、「🗑️ 清資料並停用」與「✕ 移除名冊與雲端資料」。
 
 ### 4.3 本機資料夾防注音重複生檔、「🗑️ 刪除」切換模式與 10 天刪除暫存區
 1. **防注音半成品檔名與同 ID 舊檔清理**（[localFolderSync.ts](file:///d:/AnnaDome/src/services/localFolderSync.ts)）：

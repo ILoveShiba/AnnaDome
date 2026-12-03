@@ -1,11 +1,38 @@
 import React, { useState, useEffect } from 'react';
 import { Compass, Lock, User, LogIn, UserPlus, Users } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
+import {
+  signInWithGoogle,
+  consumePendingGoogleRedirect,
+  isFileProtocolEnv,
+  isInAppWebViewEnv,
+} from '../../services/firebaseAuth';
 
 export interface LoginViewProps {
   invitedRoomId?: string | null;
   onAuthSuccess: (userId: string, isGuest?: boolean) => void;
 }
+
+const GoogleLogoSvg: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29v-3.1H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"
+    />
+  </svg>
+);
 
 export const LoginView: React.FC<LoginViewProps> = ({
   invitedRoomId,
@@ -19,16 +46,88 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const login = useAuthStore((s) => s.login);
   const register = useAuthStore((s) => s.register);
   const loginAsGuest = useAuthStore((s) => s.loginAsGuest);
+  const loginWithGoogleProfile = useAuthStore((s) => s.loginWithGoogleProfile);
+  const authBannerMessage = useAuthStore((s) => s.authBannerMessage);
+  const clearAuthBannerMessage = useAuthStore((s) => s.clearAuthBannerMessage);
+
+  const isFileEnv = isFileProtocolEnv();
+  const isWebViewEnv = isInAppWebViewEnv();
 
   useEffect(() => {
     if (hasInvite) {
       setTab('guest');
     }
   }, [hasInvite]);
+
+  useEffect(() => {
+    if (authBannerMessage) {
+      setErrorMsg(authBannerMessage);
+      clearAuthBannerMessage();
+    }
+  }, [authBannerMessage, clearAuthBannerMessage]);
+
+  // 若手機瀏覽器剛從 Google Redirect 登入返回，自動完成登入流程
+  useEffect(() => {
+    let active = true;
+    consumePendingGoogleRedirect().then(async (res) => {
+      if (!active || !res) return;
+      if (!res.ok) {
+        if (!res.cancelled) setErrorMsg(res.message);
+        return;
+      }
+      if (res.profile) {
+        setIsGoogleLoading(true);
+        const authRes = await loginWithGoogleProfile(res.profile);
+        setIsGoogleLoading(false);
+        if (!authRes.ok) {
+          setErrorMsg(authRes.message);
+          return;
+        }
+        if (authRes.user) {
+          onAuthSuccess(authRes.user.userId, false);
+        }
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMsg('');
+    setIsGoogleLoading(true);
+    try {
+      const res = await signInWithGoogle();
+      if (!res.ok) {
+        if (!res.cancelled) {
+          setErrorMsg(res.message);
+        }
+        setIsGoogleLoading(false);
+        return;
+      }
+      if (res.redirecting) {
+        return;
+      }
+      if (res.profile) {
+        const authRes = await loginWithGoogleProfile(res.profile);
+        if (!authRes.ok) {
+          setErrorMsg(authRes.message);
+          setIsGoogleLoading(false);
+          return;
+        }
+        if (authRes.user) {
+          onAuthSuccess(authRes.user.userId, false);
+        }
+      }
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -244,9 +343,47 @@ export const LoginView: React.FC<LoginViewProps> = ({
           )}
         </form>
 
+        {/* Google 帳號快速登入區塊（含 file:// 與 LINE/IG WebView 友善防呆） */}
+        <div className="mt-4">
+          <div className="relative flex items-center justify-center my-3">
+            <div className="border-t border-slate-200 w-full" />
+            <span className="bg-white px-2.5 text-[11px] font-semibold text-slate-400 whitespace-nowrap">
+              或使用 Google 帳號快速登入
+            </span>
+            <div className="border-t border-slate-200 w-full" />
+          </div>
+
+          <button
+            type="button"
+            disabled={isGoogleLoading || isFileEnv}
+            onClick={handleGoogleSignIn}
+            className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-55 disabled:cursor-not-allowed border border-slate-300 text-slate-700 font-bold text-sm transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-2.5"
+          >
+            <GoogleLogoSvg className="w-4 h-4 shrink-0" />
+            <span>
+              {isGoogleLoading
+                ? '正在連線 Google 登入...'
+                : hasInvite
+                  ? '使用 Google 帳號登入並加入共編'
+                  : '使用 Google 帳號登入（自動跨裝置同步）'}
+            </span>
+          </button>
+
+          {isFileEnv && (
+            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-2">
+              ℹ️ 本機雙擊開檔 (file://) 不支援 Google 登入，請改用網站網址或上方帳密登入。
+            </p>
+          )}
+          {!isFileEnv && isWebViewEnv && (
+            <p className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mt-2">
+              ℹ️ 偵測到 LINE / IG / FB 內建瀏覽器，若要使用 Google 登入請點右上角「⋯」改以 Chrome / Safari 開啟。
+            </p>
+          )}
+        </div>
+
         <div className="mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1">
           <div>
-            💡 <b>提示</b>：首次使用的一般旅伴可點選「註冊帳號」建立帳號密碼；若為受邀共編旅伴，亦可直接以「訪客共編」設定名稱後直接編輯該單一專案。
+            💡 <b>提示</b>：使用 <b>Google 登入</b> 免記密碼且預設支援跨裝置雲端同步；受邀共編旅伴亦可直接以「訪客共編」加入單一專案。
           </div>
           <div>
             🔒 <b>專案權限獨立隔離</b>：每個帳號登入後皆擁有各自獨立的專案大廳；共編連結僅針對該單一特定專案開放共同編輯。

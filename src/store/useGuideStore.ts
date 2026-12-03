@@ -15,6 +15,7 @@ import {
 import {
   useAuthStore,
   loadUserSettings,
+  resolveEffectiveHubFirebaseConfig,
   ADMIN_DEFAULT_FIREBASE_DB_URL,
 } from './useAuthStore';
 import {
@@ -1182,7 +1183,7 @@ function loadOrInitUserProjects(userId: string): ProjectMeta[] {
   return [...DEFAULT_PROJECTS];
 }
 
-export type HubNavTab = 'all' | 'active' | 'shared' | 'completed' | 'trash';
+export type HubNavTab = 'all' | 'active' | 'shared' | 'completed' | 'trash' | 'members';
 
 export interface GuideState extends TravelGuideData {
   activeView: 'hub' | 'generator';
@@ -1288,8 +1289,8 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     projectsList: ProjectMeta[],
     immediate = false
   ) => {
-    const settings = loadUserSettings(userId);
-    const fbUrl = (settings.firebaseDbUrl || '').trim();
+    const resolved = resolveEffectiveHubFirebaseConfig(userId);
+    const fbUrl = resolved.firebaseDbUrl;
     if (!fbUrl) return;
 
     if (cloudHubPushTimer) {
@@ -1298,8 +1299,13 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     }
 
     const doPush = () => {
-      pushEntireHubToFirebase(fbUrl, userId, username, projectsList, (id) =>
-        get().getProjectDataById(id)
+      pushEntireHubToFirebase(
+        fbUrl,
+        userId,
+        username,
+        projectsList,
+        (id) => get().getProjectDataById(id),
+        { slimMode: resolved.slimMode }
       ).catch(() => {});
     };
 
@@ -1709,12 +1715,12 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     autoPullHubFromCloudIfConfigured: async () => {
       const user = useAuthStore.getState().currentUser;
       if (!user || user.role === 'guest') return;
-      const settings = loadUserSettings(user.userId);
-      const fbUrl = (settings.firebaseDbUrl || '').trim();
+      const resolved = resolveEffectiveHubFirebaseConfig(user.userId);
+      const fbUrl = resolved.firebaseDbUrl;
       if (!fbUrl) return;
 
       try {
-        const res = await pullEntireHubFromFirebase(fbUrl, user.username);
+        const res = await pullEntireHubFromFirebase(fbUrl, user.username, user.userId);
         if (res.ok && res.payload && Array.isArray(res.payload.projects)) {
           const cloudProjects = res.payload.projects;
           const cloudGuides = res.payload.guidesMap || {};

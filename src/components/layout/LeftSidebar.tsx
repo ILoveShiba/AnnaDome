@@ -1,6 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useGuideStore, HubNavTab } from '../../store/useGuideStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { fetchAllRegisteredMembers } from '../../services/memberRegistry';
 
 export interface LeftSidebarProps {
   collapsed: boolean;
@@ -25,6 +26,15 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
   const currentUser = useAuthStore((s) => s.currentUser);
   const setSettingsModalOpen = useAuthStore((s) => s.setSettingsModalOpen);
   const logout = useAuthStore((s) => s.logout);
+  const isAdmin = currentUser?.role === 'admin';
+  const [memberCount, setMemberCount] = useState<number>(0);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    fetchAllRegisteredMembers().then((res) => {
+      if (res.ok) setMemberCount(res.members.length);
+    });
+  }, [isAdmin, hubTab]);
 
   const today = useMemo(() => {
     const now = new Date();
@@ -107,6 +117,14 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
       count: counts.trash,
       badgeClass: 'bg-rose-500/30 text-rose-200',
       visible: true,
+    },
+    {
+      tab: 'members',
+      icon: '🛡️',
+      label: '會員管理',
+      count: memberCount,
+      badgeClass: 'bg-emerald-500/30 text-emerald-200',
+      visible: isAdmin,
     },
   ];
 
@@ -240,12 +258,21 @@ export const LeftSidebar: React.FC<LeftSidebarProps> = ({
         <button
           type="button"
           title={isCollapsed ? `登出 (${currentUser.username})` : undefined}
-          onClick={logout}
+          onClick={() => logout()}
           className={`w-full flex items-center rounded-lg text-rose-300 hover:bg-rose-950/70 transition-colors cursor-pointer ${
             isCollapsed ? 'justify-center py-2' : 'gap-2 px-3 py-2 text-xs font-semibold'
           }`}
         >
-          <span>🚪</span>
+          {currentUser.avatarUrl ? (
+            <img
+              src={currentUser.avatarUrl}
+              alt={currentUser.username}
+              referrerPolicy="no-referrer"
+              className="w-4 h-4 rounded-full border border-slate-500 shrink-0"
+            />
+          ) : (
+            <span>🚪</span>
+          )}
           {!isCollapsed && (
             <span className="truncate">登出 ({currentUser.username})</span>
           )}

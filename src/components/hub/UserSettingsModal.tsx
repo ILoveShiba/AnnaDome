@@ -10,7 +10,11 @@ import {
   DownloadCloud,
   CheckCircle2,
 } from 'lucide-react';
-import { useAuthStore } from '../../store/useAuthStore';
+import {
+  useAuthStore,
+  isGoogleUserId,
+  resolveEffectiveHubFirebaseConfig,
+} from '../../store/useAuthStore';
 import { useGuideStore } from '../../store/useGuideStore';
 import {
   bindLocalBackupFolder,
@@ -104,34 +108,45 @@ export const UserSettingsModal: React.FC = () => {
     setIsBusy(false);
   };
 
+  const isGoogleUser = isGoogleUserId(currentUser.userId);
+
   const handlePushHubToFirebase = async () => {
-    const targetUrl = fbUrl.trim();
+    const customUrl = fbUrl.trim();
+    updateSettings({ storageMode: 'firebase', firebaseDbUrl: customUrl });
+    const resolved = resolveEffectiveHubFirebaseConfig(currentUser.userId);
+    const targetUrl = customUrl || resolved.firebaseDbUrl;
     if (!targetUrl) {
       setStatusMsg('⚠️ 請先填寫 Firebase Realtime Database 網址！');
       return;
     }
     setIsBusy(true);
-    updateSettings({ storageMode: 'firebase', firebaseDbUrl: targetUrl });
     const res = await pushEntireHubToFirebase(
       targetUrl,
       currentUser.userId,
       currentUser.username,
       projects,
-      getProjectDataById
+      getProjectDataById,
+      { slimMode: !customUrl && resolved.slimMode }
     );
     setStatusMsg(res.message);
     setIsBusy(false);
   };
 
   const handlePullHubFromFirebase = async () => {
-    const targetUrl = fbUrl.trim();
+    const customUrl = fbUrl.trim();
+    updateSettings({ storageMode: 'firebase', firebaseDbUrl: customUrl });
+    const resolved = resolveEffectiveHubFirebaseConfig(currentUser.userId);
+    const targetUrl = customUrl || resolved.firebaseDbUrl;
     if (!targetUrl) {
       setStatusMsg('⚠️ 請先填寫 Firebase Realtime Database 網址！');
       return;
     }
     setIsBusy(true);
-    updateSettings({ storageMode: 'firebase', firebaseDbUrl: targetUrl });
-    const res = await pullEntireHubFromFirebase(targetUrl, currentUser.username);
+    const res = await pullEntireHubFromFirebase(
+      targetUrl,
+      currentUser.username,
+      currentUser.userId
+    );
     if (res.ok && res.payload) {
       replaceAllProjectsFromCloud(res.payload.projects, res.payload.guidesMap || {});
     }
@@ -263,15 +278,29 @@ export const UserSettingsModal: React.FC = () => {
         {/* Mode 2: Global Firebase Settings Details */}
         {mode === 'firebase' && (
           <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-4 mb-4 space-y-3">
+            {isGoogleUser && !fbUrl.trim() && (
+              <div className="px-3 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs leading-relaxed">
+                <div className="font-bold text-emerald-950 mb-0.5">
+                  🟢 已自動啟用「免費跨裝置雲端同步（瘦身版）」
+                </div>
+                <div>
+                  使用 Google 帳號登入不需自行填寫資料庫網址，電腦與手機登入同一個 Google 帳號即可自動同步旅遊行程（為節省雲端流量，僅同步文字與圖片網址，本機上傳照片保留於本機）。
+                </div>
+              </div>
+            )}
             <div>
               <label className="block text-xs font-bold text-blue-950 mb-1">
-                🌐 Firebase Realtime Database 網址：
+                🌐 Firebase Realtime Database 網址{isGoogleUser ? '（選填，留空即使用系統免費雲端）' : '：'}
               </label>
               <input
                 type="text"
                 value={fbUrl}
                 onChange={(e) => setFbUrl(e.target.value)}
-                placeholder="例：https://your-trip-db-default-rtdb.firebaseio.com/"
+                placeholder={
+                  isGoogleUser
+                    ? '留空即使用系統免費跨裝置雲端；或填入您自己的 Firebase 網址'
+                    : '例：https://your-trip-db-default-rtdb.firebaseio.com/'
+                }
                 className="w-full px-3 py-2 border border-blue-300 rounded-lg text-sm bg-white focus:border-blue-600 focus:outline-none"
               />
             </div>
