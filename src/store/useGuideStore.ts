@@ -1182,13 +1182,19 @@ function loadOrInitUserProjects(userId: string): ProjectMeta[] {
   return [...DEFAULT_PROJECTS];
 }
 
+export type HubNavTab = 'all' | 'active' | 'shared' | 'completed' | 'trash';
+
 export interface GuideState extends TravelGuideData {
   activeView: 'hub' | 'generator';
+  hubTab: HubNavTab;
   currentProjectId: string | null;
   projects: ProjectMeta[];
   trashedProjects: TrashProjectEntry[];
   showInlinePreview: boolean;
   isPreviewModalOpen: boolean;
+
+  // 左側選單切換大廳頁籤
+  setHubTab: (tab: HubNavTab) => void;
 
   // 會員切換與全域設定連動 Actions
   reloadProjectsForUser: (userId: string) => void;
@@ -1467,11 +1473,28 @@ export const useGuideStore = create<GuideState>()((set, get) => {
   return {
     ...DEFAULT_SAMPLE_DATA,
     activeView: 'hub',
+    hubTab: 'all',
     currentProjectId: null,
     projects: initialProjects,
     trashedProjects: initialTrash,
     showInlinePreview: false,
     isPreviewModalOpen: false,
+
+    setHubTab: (tab) => {
+      if (get().activeView === 'generator') {
+        const syncResult = persistCurrentProject(undefined, true);
+        set({
+          ...(syncResult || {}),
+          activeView: 'hub',
+          hubTab: tab,
+          currentProjectId: null,
+          showInlinePreview: false,
+          isPreviewModalOpen: false,
+        });
+      } else {
+        set({ hubTab: tab });
+      }
+    },
 
     reloadProjectsForUser: (userId) => {
       const userProjects = loadOrInitUserProjects(userId);

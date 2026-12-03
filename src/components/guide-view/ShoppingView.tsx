@@ -18,9 +18,11 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ isEditable }) => {
   return (
     <div id="preview-sync-shopping" className="rounded-2xl transition-all duration-200">
       <DetailsAccordion
+        accordionId="sync-shopping"
+        accordionGroup="preview-section"
         title={`必買伴手禮與採買清單 (${shopping.length})`}
         icon={<ShoppingBag className="w-5 h-5" />}
-        defaultOpen={true}
+        defaultOpen={false}
         rightActions={
           isEditable ? (
             <Button size="sm" variant="primary" onClick={addShopping}>
@@ -33,16 +35,16 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ isEditable }) => {
           <table className="w-full border-collapse text-left text-xs sm:text-sm">
             <thead>
               <tr className="bg-stone-100 text-stone-700 border-b border-stone-200">
-                <th className="py-3 px-4 font-bold w-2/5 border-r border-stone-200">
+                <th className="py-2 px-3 font-bold w-2/5 border-r border-stone-200">
                   類別 / 採買品項
                 </th>
-                <th className="py-3 px-4 font-bold">建議地點與提醒</th>
+                <th className="py-2 px-3 font-bold">建議地點與提醒</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-200 bg-white">
               {shopping.map((item) => (
                 <tr key={item.id} className="hover:bg-stone-50/70 print-break-inside-avoid">
-                  <td className="py-3 px-4 align-top font-semibold text-stone-800 border-r border-stone-200">
+                  <td className="py-2 px-3 align-top font-semibold text-stone-800 border-r border-stone-200">
                     <SchemeCPlaceholder
                       value={item.cat}
                       placeholder="例：合利他命 EX Plus"
@@ -50,7 +52,7 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ isEditable }) => {
                       onValueChange={(val) => updateShopping(item.id, { cat: val })}
                     />
                   </td>
-                  <td className="py-3 px-4 align-top text-stone-600">
+                  <td className="py-2 px-3 align-top text-stone-600">
                     <div className="flex items-start justify-between gap-2">
                       <SchemeCPlaceholder
                         value={item.desc}

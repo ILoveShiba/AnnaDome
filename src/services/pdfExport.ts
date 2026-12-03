@@ -1,25 +1,62 @@
 import { useState, useEffect } from 'react';
 
-type AccordionCommandListener = (open: boolean) => void;
+type AccordionCommandListener = (
+  open: boolean,
+  targetId?: string,
+  exclusiveGroup?: string
+) => void;
 const commandListeners = new Set<AccordionCommandListener>();
 
 /**
- * 全域控制所有折疊面板展開或收合（供 FloatingActionBar 與列印前呼叫）
+ * 全域控制所有折疊面板展開或收合（供「全部展開 / 全部收合」與列印前呼叫）
  */
 export const setAllAccordionsOpen = (open: boolean): void => {
   commandListeners.forEach((fn) => fn(open));
 };
 
-export const useAccordionSync = (defaultOpen = false): [boolean, (val: boolean) => void] => {
+/**
+ * 精準展開或收合指定 ID 的折疊面板
+ */
+export const setAccordionOpenById = (targetId: string, open: boolean): void => {
+  if (!targetId) return;
+  commandListeners.forEach((fn) => fn(open, targetId));
+};
+
+/**
+ * 手風琴互斥展開：在同一個 exclusiveGroup 中只展開 activeId，其餘同層自動收合
+ */
+export const setAccordionExclusiveInGroup = (
+  exclusiveGroup: string,
+  activeId: string
+): void => {
+  if (!exclusiveGroup || !activeId) return;
+  commandListeners.forEach((fn) => fn(true, activeId, exclusiveGroup));
+};
+
+export const useAccordionSync = (
+  defaultOpen = false,
+  accordionId?: string,
+  accordionGroup?: string
+): [boolean, (val: boolean) => void] => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
 
   useEffect(() => {
-    const handler: AccordionCommandListener = (open) => setIsOpen(open);
+    const handler: AccordionCommandListener = (open, targetId, exclusiveGroup) => {
+      if (exclusiveGroup) {
+        if (accordionGroup === exclusiveGroup && accordionId) {
+          setIsOpen(accordionId === targetId ? open : false);
+        }
+        return;
+      }
+      if (!targetId || (accordionId && targetId === accordionId)) {
+        setIsOpen(open);
+      }
+    };
     commandListeners.add(handler);
     return () => {
       commandListeners.delete(handler);
     };
-  }, []);
+  }, [accordionId, accordionGroup]);
 
   return [isOpen, setIsOpen];
 };
@@ -44,7 +81,6 @@ export const exportGuideToPdf = (): void => {
   const restoreStates = () => {
     if (restored) return;
     restored = true;
-    // 若原本全部都是收合，恢復收合；否則依各別面板點擊紀錄恢復
     const anyWasOpen = previousStates.some(Boolean);
     if (!anyWasOpen) {
       setAllAccordionsOpen(false);

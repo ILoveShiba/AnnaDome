@@ -23,7 +23,7 @@ export const PreviewModal: React.FC = () => {
   useEffect(() => {
     if (isPreviewModalOpen) {
       setTimeout(() => {
-        setAllAccordionsOpen(true);
+        setAllAccordionsOpen(false);
       }, 60);
     }
   }, [isPreviewModalOpen]);
@@ -50,7 +50,7 @@ export const PreviewModal: React.FC = () => {
   return (
     <div
       id="preview-modal-overlay"
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 no-print"
+      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
       onClick={() => setPreviewModalOpen(false)}
     >
       <div
@@ -59,7 +59,7 @@ export const PreviewModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* 彈窗頂部標題列 */}
-        <div className="bg-[#0f172a] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="bg-[#0f172a] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-base font-bold text-[#f4d068] truncate">
               📖 手冊即時預覽：{guideTitle || '未命名旅程'}
@@ -103,12 +103,12 @@ export const PreviewModal: React.FC = () => {
         </div>
 
         {/* 彈窗中間：唯讀手冊內容捲動區 */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+        <div className="flex-1 overflow-y-auto p-2.5 sm:p-3.5">
           <GuideContainer isEditable={false} isModalView={true} />
         </div>
 
         {/* 彈窗下方：固定呈現「📄 下載 PDF」與「💾 下載網頁」2 個按鈕 */}
-        <div className="bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-center gap-3 shrink-0">
+        <div className="bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-center gap-3 shrink-0 no-print">
           <button
             type="button"
             onClick={handleDownloadPdf}

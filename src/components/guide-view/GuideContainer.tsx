@@ -49,15 +49,17 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
       {(coupons.length > 0 || docs.length > 0 || isEditable) && (
         <div id="preview-sync-extras" className="rounded-2xl transition-all duration-200">
           <DetailsAccordion
+            accordionId="sync-extras"
+            accordionGroup="preview-section"
             title={`優惠券與重要憑證 (${coupons.length + docs.length})`}
             icon={<Ticket className="w-5 h-5" />}
-            defaultOpen={true}
+            defaultOpen={false}
           >
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {coupons.map((c) => (
                 <div
                   key={c.id}
-                  className="bg-stone-50 border border-stone-200 rounded-xl p-3.5 print-break-inside-avoid"
+                  className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 print-break-inside-avoid"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">
@@ -98,7 +100,7 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
               {docs.map((doc) => (
                 <div
                   key={doc.id}
-                  className="bg-stone-50 border border-stone-200 rounded-xl p-3.5 print-break-inside-avoid"
+                  className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 print-break-inside-avoid"
                 >
                   <div className="flex items-center justify-between gap-2 mb-1">
                     <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded bg-stone-200 text-stone-800">
@@ -140,15 +142,17 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
         </div>
       )}
 
-      {/* 7. 備註（純文字章節） */}
+      {/* 備註（純文字章節） */}
       {(generalNote.trim().length > 0 || isEditable) && (
-        <div id="preview-sync-notes" className="rounded-2xl transition-all duration-200 mt-4">
+        <div id="preview-sync-notes" className="rounded-xl transition-all duration-200">
           <DetailsAccordion
+            accordionId="sync-notes"
+            accordionGroup="preview-section"
             title="備註"
             icon={<FileText className="w-5 h-5" />}
-            defaultOpen={true}
+            defaultOpen={false}
           >
-            <div className="bg-stone-50 border border-stone-200 rounded-xl p-4 text-sm text-stone-700 whitespace-pre-line leading-relaxed print-break-inside-avoid">
+            <div className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-xs sm:text-sm text-stone-700 whitespace-pre-line leading-relaxed print-break-inside-avoid">
               <SchemeCPlaceholder
                 value={generalNote}
                 placeholder="例：緊急聯絡資訊、集合提醒或行李打包清單"

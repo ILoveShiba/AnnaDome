@@ -169,6 +169,21 @@ d:\AnnaDome\
    * **手冊編輯區 (`#studio-panel`) 行距與間距收緊**：章節卡片間距收緊為 `mb-2 px-2.5 py-2`、大標與內容距離收緊為 `mt-1.5`、小標與輸入框距離收緊為 `mb-0.5 leading-tight`、輸入框高度收緊為 `py-1 px-2 text-[13.5px]`；同時保留飯店中文名稱地圖連結提示、`🏨 住宿飯店設定`、`📎 票券 / 文件項目`、備註說明文字與本機資料夾備份說明。
    * **封面圖片防裁切尺寸建議**（[BasicInfoSection.tsx](file:///d:/AnnaDome/src/components/studio/BasicInfoSection.tsx)、[ProjectHubView.tsx](file:///d:/AnnaDome/src/components/hub/ProjectHubView.tsx)）：標註建議使用橫向寬幅照片（**比例 `16:9` 或 `5:2`，如 `1200×480 px`，主體置中避免上下被裁切**）。
    * **GitHub Pages 自動部署腳本升級**（[.github/workflows/deploy.yml](file:///d:/AnnaDome/.github/workflows/deploy.yml)）：將 `actions/upload-pages-artifact` 升級至 `@v4` 並設定 `configure-pages@v5` (`enablement: true`)。
+8. **編輯器折疊預設、焦點外框、左側導覽選單、即時預覽聯動與共編室註冊升級（2026-12-03）**：
+   * **左欄章節與景點預設收合**：僅 `0. 旅遊手冊命名與副標題` 預設展開，`1 ~ 8` 章節與每日行程 `景點 #1、#2...`（[SpotCard.tsx](file:///d:/AnnaDome/src/components/studio/ItineraryPlanner/SpotCard.tsx)）全部預設收合（景點收合時單行顯示時間與景點名摘要；新增空白景點自動展開）。
+   * **目前編輯區塊高亮提示**：正在編輯的章節自動凸顯 `border-2 border-[#c86d51]` 暖色外框光暈與 **`✏️ 編輯中`** 徽章。
+   * **左側固定導覽選單**（[LeftSidebar.tsx](file:///d:/AnnaDome/src/components/layout/LeftSidebar.tsx)）：提供 **`🏠 專案大廳`**、**`🧳 籌備專案`**、**`🤝 共編專案`**（有共編專案時顯示）、**`📜 典藏專案`**、**`🗑️ 刪除暫存區`** 一鍵切換；進入雙欄編輯器自動縮為 `60px` 圖示列避免擠壓版面，手機版改為抽屜選單。
+   * **即時預覽預設全收合 ＋ 編輯精準聯動展開**（[pdfExport.ts](file:///d:/AnnaDome/src/services/pdfExport.ts)、[previewSync.ts](file:///d:/AnnaDome/src/services/previewSync.ts)、[PreviewModal.tsx](file:///d:/AnnaDome/src/components/guide-view/PreviewModal.tsx)）：所有預覽折疊區預設收合，點選左欄某章節編輯時只自動展開右欄對應的那一章（下載 PDF 列印時維持全展開）。
+   * **旅伴行程共編室「✨ 註冊新帳號」**：強化入口頁頁籤與引導按鈕（[LoginView.tsx](file:///d:/AnnaDome/src/components/auth/LoginView.tsx)），並於訪客共編編輯器頂部列（[HeaderBar.tsx](file:///d:/AnnaDome/src/components/studio/HeaderBar.tsx)）新增「✨ 註冊新帳號」彈窗，讓訪客無縫升級為正式會員並保留該共編專案。
+   * **質感快速章節跳轉錨點列**（[SectionAnchorBar.tsx](file:///d:/AnnaDome/src/components/studio/SectionAnchorBar.tsx)、[index.css](file:///d:/AnnaDome/src/styles/index.css)）：隱藏原生粗捲軸，改採滑鼠滾輪橫向滑動、左右磨砂羽化漸層微箭頭 (`‹` / `›`) 與選中膠囊自動高亮置中，並移除所有數字前綴（`🌟 基本` ~ `📝 備註`）。
+   * **極簡單欄編輯與點擊開窗預覽**（[App.tsx](file:///d:/AnnaDome/src/App.tsx)、[CloudConfigSection.tsx](file:///d:/AnnaDome/src/components/studio/CloudConfigSection.tsx)、[PreviewModal.tsx](file:///d:/AnnaDome/src/components/guide-view/PreviewModal.tsx)、[index.css](file:///d:/AnnaDome/src/styles/index.css)）：
+     1. 編輯頁大標題（含頂部標題與各章節大標）全面移除 Icon 與數字編號（`0.`~`8.`），維持版面俐落清晰。
+     2. 移除右側常駐預覽區，編輯區改為置中寬敞單欄（`max-w-4xl`）；想檢視時點選頂部或右下角懸浮 **「👁️ 即時預覽」** 按鈕即可跳出預覽開窗（並同步修正 `@media print` 確保自預覽開窗下載 PDF 正常全展開列印）。
+     3. **「共編設定」** 區塊改為可收合 `<details>`，點擊標題即可自由展開／收合。
+   * **方案 A 莫蘭迪石板藍配色、全層級手風琴互斥收合與緊湊即時預覽**：
+     1. **配色調和（方案 A）**：編輯區第一層大標採用莫蘭迪石板藍（一般 `#475569` 搭柔和白字；編輯中 `#334155` 搭暖金字 `#fde68a` ＋ `✏️`），共編設定採用丹寧藍 `#3b6ea5`；即時預覽第一層大章節採用深灰藍 `#3e4f63`（展開 `#334155`）搭白字與暖金圖示，第二層 `Day` 維持柔和淺暖底。
+     2. **全層級手風琴互斥展開**：點開某一項時同層其他項自動收合——涵蓋編輯區 3 層（9 大章節、`Day 1/2/3...`、`景點 #1/#2...`）與即時預覽 2 層（大章節、`Day 1/2/3...`）；新增天數或新增景點自動展開新項目；手動「全部展開」與 PDF 列印不受限制。
+     3. 第二層子區塊（去程／回程航班與航段卡、飯店卡、每日行程 DayCard、景點 SpotCard、購物列、優惠券卡、票券卡）全面加入亮藍聚焦外框 (`focus-within:border-blue-500 ring-2`)，並大幅縮減即時預覽外框間距與內距。
 
 ### 4.3 本機資料夾防注音重複生檔、「🗑️ 刪除」切換模式與 10 天刪除暫存區
 1. **防注音半成品檔名與同 ID 舊檔清理**（[localFolderSync.ts](file:///d:/AnnaDome/src/services/localFolderSync.ts)）：

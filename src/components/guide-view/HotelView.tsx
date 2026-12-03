@@ -19,9 +19,11 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
   return (
     <div id="preview-sync-hotels" className="rounded-2xl transition-all duration-200">
       <DetailsAccordion
+        accordionId="sync-hotels"
+        accordionGroup="preview-section"
         title={`住宿飯店 (${hotels.length})`}
         icon={<Building2 className="w-5 h-5" />}
-        defaultOpen={true}
+        defaultOpen={false}
         rightActions={
           isEditable ? (
             <Button size="sm" variant="primary" onClick={addHotel}>
@@ -30,7 +32,7 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
           ) : undefined
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-2">
           {hotels.map((hotel, index) => {
             const mapUrl = buildGoogleMapsSearchUrl(`${hotel.name} ${hotel.address}`.trim());
 
@@ -38,9 +40,9 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
               <div
                 key={hotel.id}
                 id={`preview-sync-hotel-${hotel.id}`}
-                className="bg-stone-50 border border-stone-200 rounded-xl p-4 transition-all duration-200 print-break-inside-avoid"
+                className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 transition-all duration-200 print-break-inside-avoid"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">
                       住宿 #{index + 1}

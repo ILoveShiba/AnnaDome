@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { DayPlan } from '../../../types/guide';
 import { useGuideStore } from '../../../store/useGuideStore';
 import { SpotCard } from './SpotCard';
@@ -7,6 +7,8 @@ export interface DayCardProps {
   day: DayPlan;
   dayIndex: number;
   totalDays?: number;
+  isDayOpen?: boolean;
+  onToggleDayOpen?: () => void;
   onDragStartDay?: (index: number) => void;
   onDragOverDay?: (index: number) => void;
   onDragEndDay?: () => void;
@@ -16,6 +18,8 @@ export const DayCard: React.FC<DayCardProps> = ({
   day,
   dayIndex,
   totalDays = 1,
+  isDayOpen = false,
+  onToggleDayOpen,
   onDragStartDay,
   onDragOverDay,
   onDragEndDay,
@@ -31,6 +35,36 @@ export const DayCard: React.FC<DayCardProps> = ({
 
   const [isDayDraggable, setIsDayDraggable] = useState(false);
   const [dragSpotIdx, setDragSpotIdx] = useState<number | null>(null);
+  // 同一天內的景點支援手風琴互斥展開（點開景點 #2 時自動收合景點 #1、#3）
+  const [expandedSpotIds, setExpandedSpotIds] = useState<Record<string, boolean>>({});
+  const prevSpotIdsRef = useRef<Set<string>>(new Set(day.spots.map((s) => s.id)));
+  const pendingExpandNewestRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (pendingExpandNewestRef.current) {
+      const newlyAdded = day.spots.filter((s) => !prevSpotIdsRef.current.has(s.id));
+      if (newlyAdded.length > 0) {
+        const next: Record<string, boolean> = {};
+        newlyAdded.forEach((s) => {
+          next[s.id] = true;
+        });
+        setExpandedSpotIds(next);
+      }
+      pendingExpandNewestRef.current = false;
+    }
+    prevSpotIdsRef.current = new Set(day.spots.map((s) => s.id));
+  }, [day.spots]);
+
+  const anySpotOpen = day.spots.some((s) => Boolean(expandedSpotIds[s.id]));
+
+  const toggleAllSpotsInDay = () => {
+    const nextOpen = !anySpotOpen;
+    const map: Record<string, boolean> = {};
+    day.spots.forEach((s) => {
+      map[s.id] = nextOpen;
+    });
+    setExpandedSpotIds(map);
+  };
 
   return (
     <div
@@ -45,18 +79,62 @@ export const DayCard: React.FC<DayCardProps> = ({
         setIsDayDraggable(false);
         onDragEndDay?.();
       }}
-      className="border-[1.8px] border-slate-300 bg-[#fbfbfa] rounded-lg p-2 mb-2 transition-all"
+      className={`border-[1.8px] rounded-lg mb-2 transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/45 focus-within:shadow-sm ${
+        isDayOpen
+          ? 'border-blue-400/80 bg-[#fbfbfa] p-2 shadow-2xs'
+          : 'border-slate-300 bg-white p-1.5 hover:border-slate-400'
+      }`}
     >
-      <div className="flex items-center justify-between bg-slate-100 border border-slate-300 rounded-md px-2 py-1 mb-1.5">
-        <span
-          onMouseDown={() => setIsDayDraggable(true)}
-          onMouseUp={() => setIsDayDraggable(false)}
-          className="text-[12.5px] leading-tight font-bold text-[#1a2a3a] cursor-grab select-none inline-flex items-center gap-1"
-        >
-          ☰ Day {dayIndex + 1}
-        </span>
+      <div
+        onClick={() => onToggleDayOpen?.()}
+        className={`flex flex-wrap items-center justify-between gap-1.5 rounded-md px-2 py-1 cursor-pointer select-none transition-colors ${
+          isDayOpen
+            ? 'bg-slate-200/80 border border-slate-300 mb-1.5'
+            : 'bg-slate-100/80 hover:bg-slate-200/70'
+        }`}
+      >
+        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+          <span
+            onMouseDown={(e) => {
+              e.stopPropagation();
+              setIsDayDraggable(true);
+            }}
+            onMouseUp={(e) => {
+              e.stopPropagation();
+              setIsDayDraggable(false);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            title="按住拖曳排序整天"
+            className="text-[12.5px] leading-tight font-bold text-[#1a2a3a] cursor-grab select-none shrink-0"
+          >
+            ☰ Day {dayIndex + 1}
+          </span>
 
-        <div className="flex items-center gap-1">
+          {!isDayOpen && day.title && (
+            <span className="text-xs font-semibold text-slate-700 truncate">
+              · {day.title.replace(/^Day\s*\d+\s*/i, '')}
+            </span>
+          )}
+
+          <span className="text-[11px] font-normal text-slate-500 shrink-0">
+            ({day.spots.length} 個景點)
+          </span>
+        </div>
+
+        <div
+          className="flex items-center gap-1 shrink-0"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {isDayOpen && day.spots.length > 0 && (
+            <button
+              type="button"
+              onClick={toggleAllSpotsInDay}
+              title={anySpotOpen ? '收合此天所有景點' : '展開此天所有景點'}
+              className="bg-white hover:bg-slate-200 text-slate-700 border border-slate-300 px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer"
+            >
+              {anySpotOpen ? '▲ 收合景點' : '▼ 展開景點'}
+            </button>
+          )}
           <button
             type="button"
             disabled={dayIndex === 0}
@@ -82,52 +160,73 @@ export const DayCard: React.FC<DayCardProps> = ({
           >
             刪除此天
           </button>
+          <button
+            type="button"
+            onClick={() => onToggleDayOpen?.()}
+            title={isDayOpen ? '收合此天' : '展開編輯此天'}
+            className="text-slate-600 hover:text-slate-900 px-1 py-0.5 text-[11px] font-bold cursor-pointer"
+          >
+            {isDayOpen ? '▲' : '▼'}
+          </button>
         </div>
       </div>
 
-      <div className="mb-1.5">
-        <label className="block text-[11.5px] leading-tight font-bold text-slate-600 mb-0.5">
-          當日標題：
-        </label>
-        <input
-          type="text"
-          value={day.title}
-          placeholder={`例：Day ${dayIndex + 1} (08/15 六)｜抵達東京．銀座探索`}
-          onChange={(e) => updateDayTitle(day.id, e.target.value)}
-          className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug font-bold bg-white"
-        />
-      </div>
+      {isDayOpen && (
+        <>
+          <div className="mb-1.5">
+            <label className="block text-[11.5px] leading-tight font-bold text-slate-600 mb-0.5">
+              當日標題：
+            </label>
+            <input
+              type="text"
+              value={day.title}
+              placeholder={`例：Day ${dayIndex + 1} (08/15 六)｜抵達東京．銀座探索`}
+              onChange={(e) => updateDayTitle(day.id, e.target.value)}
+              className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug font-bold bg-white"
+            />
+          </div>
 
-      <div>
-        {day.spots.map((spot, spotIndex) => (
-          <SpotCard
-            key={spot.id}
-            spot={spot}
-            spotIndex={spotIndex}
-            totalSpots={day.spots.length}
-            previousSpotName={spotIndex > 0 ? day.spots[spotIndex - 1].spot : ''}
-            onMove={(direction) => moveSpot(dayIndex, spotIndex, direction)}
-            onUpdate={(partial) => updateSpot(dayIndex, spot.id, partial)}
-            onDelete={() => deleteSpot(dayIndex, spot.id)}
-            onDragStartSpot={(idx) => setDragSpotIdx(idx)}
-            onDragOverSpot={(targetIdx) => {
-              if (dragSpotIdx !== null && dragSpotIdx !== targetIdx) {
-                reorderSpots(dayIndex, dragSpotIdx, targetIdx);
-                setDragSpotIdx(targetIdx);
-              }
+          <div>
+            {day.spots.map((spot, spotIndex) => (
+              <SpotCard
+                key={spot.id}
+                spot={spot}
+                spotIndex={spotIndex}
+                totalSpots={day.spots.length}
+                previousSpotName={spotIndex > 0 ? day.spots[spotIndex - 1].spot : ''}
+                isOpen={Boolean(expandedSpotIds[spot.id])}
+                onToggleOpen={() =>
+                  setExpandedSpotIds((prev) =>
+                    prev[spot.id] ? {} : { [spot.id]: true }
+                  )
+                }
+                onMove={(direction) => moveSpot(dayIndex, spotIndex, direction)}
+                onUpdate={(partial) => updateSpot(dayIndex, spot.id, partial)}
+                onDelete={() => deleteSpot(dayIndex, spot.id)}
+                onDragStartSpot={(idx) => setDragSpotIdx(idx)}
+                onDragOverSpot={(targetIdx) => {
+                  if (dragSpotIdx !== null && dragSpotIdx !== targetIdx) {
+                    reorderSpots(dayIndex, dragSpotIdx, targetIdx);
+                    setDragSpotIdx(targetIdx);
+                  }
+                }}
+                onDragEndSpot={() => setDragSpotIdx(null)}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              pendingExpandNewestRef.current = true;
+              addSpot(dayIndex);
             }}
-            onDragEndSpot={() => setDragSpotIdx(null)}
-          />
-        ))}
-      </div>
-
-      <button
-        type="button"
-        onClick={() => addSpot(dayIndex)}
-        className="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer"
-      >
-        + 新增景點時段
-      </button>
+            className="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer"
+          >
+            + 新增景點時段
+          </button>
+        </>
+      )}
     </div>
   );
 };

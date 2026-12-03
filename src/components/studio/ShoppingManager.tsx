@@ -1,7 +1,11 @@
 import React from 'react';
 import { useGuideStore } from '../../store/useGuideStore';
 
-export const ShoppingManager: React.FC = () => {
+export const ShoppingManager: React.FC<{
+  isActive?: boolean;
+  isOpen?: boolean;
+  onToggleOpen?: () => void;
+}> = ({ isActive = false, isOpen = false, onToggleOpen }) => {
   const shopping = useGuideStore((s) => s.shopping);
   const addShopping = useGuideStore((s) => s.addShopping);
   const updateShopping = useGuideStore((s) => s.updateShopping);
@@ -10,24 +14,50 @@ export const ShoppingManager: React.FC = () => {
   return (
     <details
       id="studio-sec-5"
-      open
+      open={isOpen}
       data-sync-section
       data-sync-id="sync-shopping"
-      className="group bg-white border border-[#dcd7d0] rounded-lg px-2.5 py-2 mb-2 shadow-2xs"
+      className={`group rounded-lg overflow-hidden mb-2 transition-all duration-150 ${
+        isActive
+          ? 'bg-[#fffcf9] border-2 border-[#c86d51] ring-2 ring-[#c86d51]/25 shadow-md'
+          : 'bg-white border border-[#dcd7d0] shadow-2xs'
+      }`}
     >
-      <summary className="list-none cursor-pointer select-none flex items-center justify-between">
-        <div className="text-[14.5px] leading-tight font-bold text-[#1a2a3a] border-l-4 border-[#c86d51] pl-2">
-          🛍️ 5. 購物採買清單
+      <summary
+        onClick={(e) => {
+          if (onToggleOpen) {
+            e.preventDefault();
+            onToggleOpen();
+          }
+        }}
+        className={`list-none cursor-pointer select-none flex items-center justify-between gap-2 px-3 py-2 transition-colors ${
+          isActive
+            ? 'bg-[#334155] text-[#fde68a]'
+            : 'bg-[#475569] hover:bg-[#3b495c] text-[#f8fafc]'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="text-[14px] leading-tight font-bold border-l-4 border-[#c86d51] pl-2 truncate">
+            購物採買清單
+          </div>
+          {isActive && (
+            <span title="目前編輯中" className="text-xs leading-none shrink-0">
+              ✏️
+            </span>
+          )}
         </div>
-        <span className="text-xs text-slate-400 font-semibold group-open:rotate-180 transition-transform">
+        <span className="text-xs text-slate-300 font-semibold group-open:rotate-180 transition-transform shrink-0">
           ▼
         </span>
       </summary>
 
-      <div className="mt-1.5">
+      <div className="p-2.5">
         <div id="shoppingContainer" className="space-y-1.5 mb-1.5">
           {shopping.map((item) => (
-            <div key={item.id} className="flex flex-wrap gap-1.5 items-center">
+            <div
+              key={item.id}
+              className="flex flex-wrap gap-1.5 items-center p-1.5 rounded-md border border-[#e2ded9] bg-[#fcfbf9] transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/45 focus-within:bg-white focus-within:shadow-sm"
+            >
               <input
                 type="text"
                 value={item.cat}

@@ -2,7 +2,11 @@ import React from 'react';
 import { FlightItem } from '../../types/guide';
 import { useGuideStore, parseFlightDateAndTimes } from '../../store/useGuideStore';
 
-export const FlightSection: React.FC = () => {
+export const FlightSection: React.FC<{
+  isActive?: boolean;
+  isOpen?: boolean;
+  onToggleOpen?: () => void;
+}> = ({ isActive = false, isOpen = false, onToggleOpen }) => {
   const flights = useGuideStore((s) => s.flights);
   const addFlight = useGuideStore((s) => s.addFlight);
   const updateFlight = useGuideStore((s) => s.updateFlight);
@@ -30,7 +34,7 @@ export const FlightSection: React.FC = () => {
       <div
         key={flight.id}
         data-sync-id={`sync-flight-${flight.id}`}
-        className="border-[1.5px] border-[#e2ded9] bg-[#fcfbf9] rounded-lg p-2"
+        className="border-[1.5px] border-[#e2ded9] bg-[#fcfbf9] rounded-lg p-2 transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/40 focus-within:bg-white focus-within:shadow-sm"
       >
         <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
           <div className="flex items-center gap-1.5">
@@ -167,23 +171,46 @@ export const FlightSection: React.FC = () => {
   return (
     <details
       id="studio-sec-2"
-      open
+      open={isOpen}
       data-sync-section
       data-sync-id="sync-flights"
-      className="group bg-white border border-[#dcd7d0] rounded-lg px-2.5 py-2 mb-2 shadow-2xs"
+      className={`group rounded-lg overflow-hidden mb-2 transition-all duration-150 ${
+        isActive
+          ? 'bg-[#fffcf9] border-2 border-[#c86d51] ring-2 ring-[#c86d51]/25 shadow-md'
+          : 'bg-white border border-[#dcd7d0] shadow-2xs'
+      }`}
     >
-      <summary className="list-none cursor-pointer select-none flex items-center justify-between">
-        <div className="text-[14.5px] leading-tight font-bold text-[#1a2a3a] border-l-4 border-[#c86d51] pl-2">
-          ✈️ 2. 航班時間資訊
+      <summary
+        onClick={(e) => {
+          if (onToggleOpen) {
+            e.preventDefault();
+            onToggleOpen();
+          }
+        }}
+        className={`list-none cursor-pointer select-none flex items-center justify-between gap-2 px-3 py-2 transition-colors ${
+          isActive
+            ? 'bg-[#334155] text-[#fde68a]'
+            : 'bg-[#475569] hover:bg-[#3b495c] text-[#f8fafc]'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="text-[14px] leading-tight font-bold border-l-4 border-[#c86d51] pl-2 truncate">
+            航班時間資訊
+          </div>
+          {isActive && (
+            <span title="目前編輯中" className="text-xs leading-none shrink-0">
+              ✏️
+            </span>
+          )}
         </div>
-        <span className="text-xs text-slate-400 font-semibold group-open:rotate-180 transition-transform">
+        <span className="text-xs text-slate-300 font-semibold group-open:rotate-180 transition-transform shrink-0">
           ▼
         </span>
       </summary>
 
-      <div className="mt-1.5">
+      <div className="p-2.5">
         {/* 區塊 A：去程航班 */}
-        <div className="border border-blue-200 bg-blue-50/40 rounded-lg p-2 mb-2">
+        <div className="border-[1.5px] border-blue-200 bg-blue-50/40 rounded-lg p-2 mb-2 transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/45 focus-within:shadow-sm">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[13px] leading-tight font-bold text-[#1a2a3a] flex items-center gap-1">
               🛫 去程航班
@@ -215,7 +242,7 @@ export const FlightSection: React.FC = () => {
         </div>
 
         {/* 區塊 B：回程航班 */}
-        <div className="border border-amber-200 bg-amber-50/40 rounded-lg p-2">
+        <div className="border-[1.5px] border-amber-200 bg-amber-50/40 rounded-lg p-2 transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/45 focus-within:shadow-sm">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[13px] leading-tight font-bold text-[#7c2d12] flex items-center gap-1">
               🛬 回程航班

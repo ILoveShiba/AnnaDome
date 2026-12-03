@@ -38,9 +38,11 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
   return (
     <div id="preview-sync-days" className="rounded-2xl transition-all duration-200">
       <DetailsAccordion
+        accordionId="sync-days"
+        accordionGroup="preview-section"
         title={`每日行程規劃 (${days.length} 天)`}
         icon={<CalendarDays className="w-5 h-5" />}
-        defaultOpen={true}
+        defaultOpen={false}
         rightActions={
           isEditable ? (
             <Button size="sm" variant="primary" onClick={addDay}>
@@ -49,7 +51,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
           ) : undefined
         }
       >
-        <div className="space-y-3">
+        <div className="space-y-1.5">
           {days.map((day, dayIndex) => (
             <div
               key={day.id}
@@ -57,8 +59,10 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
               className="rounded-xl transition-all duration-200"
             >
               <DetailsAccordion
+                accordionId={`sync-day-${day.id}`}
+                accordionGroup="preview-day"
                 variant="day"
-                defaultOpen={true}
+                defaultOpen={false}
                 title={
                   <SchemeCPlaceholder
                     value={day.title}
@@ -90,7 +94,7 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
                   ) : undefined
                 }
               >
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {day.spots.map((spot, spotIndex) => {
                     const spotSearchUrl = spot.enableMapLink
                       ? buildGoogleMapsSearchUrl(spot.spot)
@@ -101,9 +105,9 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
                       <div
                         key={spot.id}
                         id={`preview-sync-spot-${spot.id}`}
-                        className="border-l-4 border-amber-600 bg-stone-50/90 rounded-r-xl p-3.5 border-y border-r border-stone-200/80 transition-all duration-200 print-break-inside-avoid"
+                        className="border-l-4 border-amber-600 bg-stone-50/90 rounded-r-lg p-2.5 border-y border-r border-stone-200/80 transition-all duration-200 print-break-inside-avoid"
                       >
-                        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900">
                               <SchemeCPlaceholder

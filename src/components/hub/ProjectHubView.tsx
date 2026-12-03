@@ -21,9 +21,16 @@ function computeTripDurationBadge(startDate?: string, endDate?: string): string 
   return `${diffDays}天${diffDays - 1}夜`;
 }
 
-export const ProjectHubView: React.FC = () => {
+export interface ProjectHubViewProps {
+  onOpenMobileMenu?: () => void;
+}
+
+export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
+  onOpenMobileMenu,
+}) => {
   const projects = useGuideStore((s) => s.projects);
   const trashedProjects = useGuideStore((s) => s.trashedProjects);
+  const hubTab = useGuideStore((s) => s.hubTab);
   const openProjectInGenerator = useGuideStore((s) => s.openProjectInGenerator);
   const openProjectInPreviewModal = useGuideStore((s) => s.openProjectInPreviewModal);
   const createNewBlankTripAndEnter = useGuideStore((s) => s.createNewBlankTripAndEnter);
@@ -322,12 +329,39 @@ export const ProjectHubView: React.FC = () => {
     );
   };
 
+  const showActiveSection = hubTab === 'all' || hubTab === 'active';
+  const showSharedSection =
+    (hubTab === 'all' && sharedWithMeProjects.length > 0) || hubTab === 'shared';
+  const showCompletedSection = hubTab === 'all' || hubTab === 'completed';
+  const showTrashSection = hubTab === 'all' || hubTab === 'trash';
+
+  const pageHeading =
+    hubTab === 'active'
+      ? '🧳 籌備專案'
+      : hubTab === 'shared'
+        ? '🤝 共編專案'
+        : hubTab === 'completed'
+          ? '📜 典藏專案'
+          : hubTab === 'trash'
+            ? '🗑️ 刪除暫存區'
+            : '✈️ 旅遊手冊管理中心';
+
   return (
-    <div id="hub-view" className="min-h-screen bg-slate-50 px-4 pt-6 pb-20 no-print">
+    <div id="hub-view" className="min-h-screen bg-slate-50 px-4 pt-5 pb-20 no-print">
       <div className="max-w-[1080px] mx-auto">
         {/* 會員／管理者資訊與全域儲存狀態頂部列 */}
         <div className="bg-slate-900 text-white rounded-xl px-4 py-2.5 mb-6 flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            {onOpenMobileMenu && (
+              <button
+                type="button"
+                onClick={onOpenMobileMenu}
+                title="開啟左側選單"
+                className="md:hidden bg-slate-800 hover:bg-slate-700 text-white px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
+              >
+                ☰ 選單
+              </button>
+            )}
             <span className="inline-flex items-center gap-1.5 font-bold bg-blue-600/30 border border-blue-400/40 text-blue-200 px-2.5 py-1 rounded-full">
               <span>
                 {currentUser?.username === 'admin'
@@ -376,7 +410,7 @@ export const ProjectHubView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 mb-7">
           <div>
             <h1 className="text-2xl sm:text-[1.6rem] font-bold text-slate-900 flex items-center gap-2">
-              <span>✈️ 旅遊手冊管理中心</span>
+              <span>{pageHeading}</span>
             </h1>
           </div>
 
@@ -447,25 +481,29 @@ export const ProjectHubView: React.FC = () => {
         </div>
 
         {/* 籌備與進行中專案 */}
-        <div className="text-[1.15rem] font-semibold my-6 mb-4 flex items-center gap-2 text-slate-700">
-          <span>🧳 籌備與進行中專案</span>
-          <span className="text-xs bg-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full">
-            {activeProjects.length}
-          </span>
-        </div>
+        {showActiveSection && (
+          <>
+            <div className="text-[1.15rem] font-semibold my-6 mb-4 flex items-center gap-2 text-slate-700">
+              <span>🧳 籌備與進行中專案</span>
+              <span className="text-xs bg-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full">
+                {activeProjects.length}
+              </span>
+            </div>
 
-        {activeProjects.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {activeProjects.map((p) => renderCard(p, false))}
-          </div>
-        ) : (
-          <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 text-sm">
-            目前沒有籌備中的個人旅程，點擊右上角「➕ 開啟新旅程」立即開始規劃！
-          </div>
+            {activeProjects.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {activeProjects.map((p) => renderCard(p, false))}
+              </div>
+            ) : (
+              <div className="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-slate-400 text-sm">
+                目前沒有籌備中的個人旅程，點擊右上角「➕ 開啟新旅程」立即開始規劃！
+              </div>
+            )}
+          </>
         )}
 
-        {/* 共編專案（有受邀共編專案時才自動顯示此區塊，無資料時自動隱藏避免版面冗長） */}
-        {sharedWithMeProjects.length > 0 && (
+        {/* 共編專案 */}
+        {showSharedSection && (
           <>
             <div className="text-[1.15rem] font-semibold mt-9 mb-4 flex items-center gap-2 text-indigo-900">
               <span>🤝 共編專案</span>
@@ -474,35 +512,46 @@ export const ProjectHubView: React.FC = () => {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {sharedWithMeProjects.map((p) =>
-                renderCard(p, Boolean(p.endDate && p.endDate < today))
-              )}
-            </div>
+            {sharedWithMeProjects.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {sharedWithMeProjects.map((p) =>
+                  renderCard(p, Boolean(p.endDate && p.endDate < today))
+                )}
+              </div>
+            ) : (
+              <div className="bg-white border border-dashed border-indigo-200 rounded-xl p-6 text-center text-slate-400 text-sm">
+                目前尚無參與的他人共編專案
+              </div>
+            )}
           </>
         )}
 
         {/* 典藏回憶｜已完成專案 */}
-        <div className="text-[1.15rem] font-semibold mt-9 mb-4 flex items-center gap-2 text-slate-700">
-          <span>📜 典藏回憶｜已完成專案</span>
-          <span className="text-xs bg-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full">
-            {completedProjects.length}
-          </span>
-        </div>
+        {showCompletedSection && (
+          <>
+            <div className="text-[1.15rem] font-semibold mt-9 mb-4 flex items-center gap-2 text-slate-700">
+              <span>📜 典藏回憶｜已完成專案</span>
+              <span className="text-xs bg-slate-200 text-slate-600 px-2.5 py-0.5 rounded-full">
+                {completedProjects.length}
+              </span>
+            </div>
 
-        {completedProjects.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {completedProjects.map((p) => renderCard(p, true))}
-          </div>
-        ) : (
-          <div className="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center text-slate-400 text-sm">
-            尚無已完結的過往旅程紀錄
-          </div>
+            {completedProjects.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                {completedProjects.map((p) => renderCard(p, true))}
+              </div>
+            ) : (
+              <div className="bg-white border border-dashed border-slate-300 rounded-xl p-6 text-center text-slate-400 text-sm">
+                尚無已完結的過往旅程紀錄
+              </div>
+            )}
+          </>
         )}
 
         {/* 刪除暫存區 */}
+        {showTrashSection && (
         <details
-          open={trashedProjects.length > 0}
+          open={hubTab === 'trash' || trashedProjects.length > 0}
           className="mt-10 bg-white border border-rose-200 rounded-xl overflow-hidden shadow-2xs"
         >
           <summary className="px-4 py-3 bg-rose-50/70 border-b border-rose-100 flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none">
@@ -604,6 +653,7 @@ export const ProjectHubView: React.FC = () => {
             )}
           </div>
         </details>
+        )}
       </div>
 
       {/* 更換專案封面圖片彈窗（支援上傳本機照片自動轉 Base64 同步雲端、貼上圖片網址、或套用精選主題圖庫） */}

@@ -118,6 +118,21 @@
         - [x] **手冊編輯區 (`#studio-panel`) 行距與區塊間距全面收緊**：收緊章節外框 (`mb-2 px-2.5 py-2`)、大標與內容距離 (`mt-1.5`)、小標與輸入框距離 (`mb-0.5 leading-tight`) 以及輸入框垂直高度 (`py-1 px-2 text-[13.5px]`)，提升單一畫面可視範圍約 25%~30%
         - [x] **共編邀請連結登入畫面專屬標題（方案 C）**：點開 `?room=xxx` 共編連結時，登入畫面大標題自動切換為 **`✈️ 旅伴行程共編室`**（副標題：`您已受邀共同編輯此旅遊專案，請選擇加入方式`）
         - [x] **封面圖片上傳防裁切建議尺寸提示**：於手冊編輯區 `0. 命名與副標題` 與大廳「🖼️ 更換封面」彈窗標示 **`建議橫式 16:9 或 5:2（如 1200×480 px），主體置中避免上下裁切`**
+        - [x] **編輯區進階折疊、焦點高亮、左側導覽選單與質感捲軸 9 項優化** ([LeftSidebar.tsx](file:///d:/AnnaDome/src/components/layout/LeftSidebar.tsx)、[SectionAnchorBar.tsx](file:///d:/AnnaDome/src/components/studio/SectionAnchorBar.tsx)、[SpotCard.tsx](file:///d:/AnnaDome/src/components/studio/ItineraryPlanner/SpotCard.tsx)、[DayCard.tsx](file:///d:/AnnaDome/src/components/studio/ItineraryPlanner/DayCard.tsx)、[HeaderBar.tsx](file:///d:/AnnaDome/src/components/studio/HeaderBar.tsx)、[LoginView.tsx](file:///d:/AnnaDome/src/components/auth/LoginView.tsx)、[previewSync.ts](file:///d:/AnnaDome/src/services/previewSync.ts))：
+            - [x] 編輯區僅 **`0. 基本區塊` 預設展開**，其餘 `1 ~ 8` 章節全部預設收合
+            - [x] 每日行程 `景點 #1、#2...` 支援單筆折疊／展開且預設收合（收合時顯示時間與景點名稱摘要，新增空白景點自動展開，每日標題列附 `展開/收合景點` 鈕）
+            - [x] 目前編輯中的章節自動凸顯暖磚紅外框與 **`✏️ 編輯中`** 徽章（景點卡聚焦同步亮起細藍框）
+            - [x] 新增左側導覽選單（[LeftSidebar.tsx](file:///d:/AnnaDome/src/components/layout/LeftSidebar.tsx)），可自由切換 **`🏠 專案大廳`**、**`🧳 籌備專案`**（顯示籌備與進行中專案）、**`🤝 共編專案`**（有共編專案時顯示）、**`📜 典藏專案`**（顯示典藏回憶｜已完成專案）與 **`🗑️ 刪除暫存區`**
+            - [x] 右側即時預覽與開窗預覽預設全部收合，點擊左欄某章節編輯時自動同步展開右欄對應的那一章
+            - [x] 旅伴行程共編室入口頁與訪客共編編輯器頂部列皆新增 **`✨ 註冊新帳號`** 功能（訪客可直接於編輯中註冊升級為正式會員並將共編專案收進個人大廳）
+            - [x] 「快速章節跳轉錨點列」改版為隱藏原生捲軸、支援滑鼠滾輪橫向滑動、搭配左右磨砂羽化漸層微箭頭 (`‹` / `›`) 與選中章節自動高亮置中
+            - [x] **極簡無干擾單欄編輯模式**：移除編輯頁面所有大標題的 Icon 與編號（`0.`~`8.`），並移除「快速章節跳轉錨點列」數字；移除右側常駐即時預覽欄改為置中寬敞單欄編輯，保留頂部與右下角懸浮 **「👁️ 即時預覽」** 按鈕供點擊跳出唯讀預覽開窗（並同步修正 `@media print` 讓開窗下載 PDF 完整列印）；**「共編設定」** 區塊改為可點擊標題自由收合／展開
+            - [x] **莫蘭迪石板藍配色（方案 A）＋ 全層級手風琴互斥收合**：
+                - [x] 9 大章節大標改為莫蘭迪石板藍（一般 `#475569` 搭柔和白字 `#f8fafc`；編輯中 `#334155` 搭暖金字 `#fde68a` ＋ **`✏️`**），共編設定採莫蘭迪丹寧藍 `#3b6ea5`
+                - [x] 即時預覽第一層大章節標題改為深灰藍底 `#3e4f63`（展開 `#334155`）搭白字與暖金圖示，第二層 `Day` 維持柔和淺暖底形成三層清晰層次
+                - [x] **全層級手風琴互斥展開**：編輯區第一層 9 大章節、第二層每日行程 `Day 1 / Day 2...`（升級為可折疊且預設收合）、第三層單日 `景點 #1 / #2...`，以及即時預覽第一層大章節與第二層 `Day 1 / Day 2...`，皆改為「點開這一項時，同層其他項自動收合」（手動「全部展開」與 PDF 列印不受限制）
+                - [x] 第二層編輯子區塊（去程／回程航班區與航段卡、住宿飯店卡、每日行程 DayCard、景點 SpotCard、購物項目列、優惠券卡、票券文件卡）全面加上亮藍聚焦提示外框 (`focus-within:border-blue-500 ring-2`)
+                - [x] 即時預覽區（`PreviewModal`、`HeroBannerView`、`DetailsAccordion` 與各預覽卡片）大幅縮減外框間距與內距，同畫面可多呈現約 35%~40% 資訊
     - [x] **專案主人專屬「👥 共編人清單（僅於編輯器內預設收合不占版面，點擊展開並支援移除共編者）」** ([CloudConfigSection.tsx](file:///d:/AnnaDome/src/components/studio/CloudConfigSection.tsx)、[useGuideStore.ts](file:///d:/AnnaDome/src/store/useGuideStore.ts)、[useCloudSync.ts](file:///d:/AnnaDome/src/hooks/useCloudSync.ts))：
         - [x] 旅伴以「訪客共編」或「會員帳號」進入共編房間或推播更新時，自動登記名稱、身分（`👋 訪客` / `👤 會員`）與最後活躍時間（自動去重且不將主人自己列入）
         - [x] 僅於編輯器【共編設定】標題列旁提供預設收合的 **`👥 共編人清單 (N) ▼`** 按鈕（大廳卡片維持單純的 `【共編中】 ID: ...` 提醒，不在大廳放共編清單）；平時完全收起不占版面，點擊後展開名單並支援主人點選 **`✕ 移除`** 踢除特定共編者

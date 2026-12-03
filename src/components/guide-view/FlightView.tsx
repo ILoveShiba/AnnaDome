@@ -18,9 +18,11 @@ export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
   return (
     <div id="preview-sync-flights" className="rounded-2xl transition-all duration-200">
       <DetailsAccordion
+        accordionId="sync-flights"
+        accordionGroup="preview-section"
         title={`航班資訊 (${flights.length} 段航程)`}
         icon={<PlaneTakeoff className="w-5 h-5" />}
-        defaultOpen={true}
+        defaultOpen={false}
         rightActions={
           isEditable ? (
             <Button size="sm" variant="primary" onClick={addFlight}>
@@ -29,7 +31,7 @@ export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
           ) : undefined
         }
       >
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           {flights.map((flight, index) => {
             const isReturn =
               flight.direction === 'inbound' ||
@@ -38,9 +40,9 @@ export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
               <div
                 key={flight.id}
                 id={`preview-sync-flight-${flight.id}`}
-                className="bg-stone-50 border border-stone-200 rounded-xl p-4 transition-all duration-200 print-break-inside-avoid"
+                className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 transition-all duration-200 print-break-inside-avoid"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-md ${
                       isReturn

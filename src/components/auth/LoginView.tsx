@@ -142,7 +142,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
             }`}
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span>註冊帳號</span>
+            <span>註冊新帳號</span>
           </button>
         </div>
 
@@ -226,9 +226,22 @@ export const LoginView: React.FC<LoginViewProps> = ({
                   ? '🚀 登入帳號並加入此共編專案'
                   : '🚀 登入進入我的專案大廳'
                 : hasInvite
-                  ? '✨ 註冊帳號並加入此共編專案'
-                  : '✨ 註冊並建立個人專屬大廳'}
+                  ? '✨ 註冊新帳號並加入此共編專案'
+                  : '✨ 註冊新帳號並建立個人大廳'}
           </button>
+
+          {hasInvite && tab !== 'register' && (
+            <button
+              type="button"
+              onClick={() => {
+                setTab('register');
+                setErrorMsg('');
+              }}
+              className="w-full py-2 px-3 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-bold transition-colors cursor-pointer"
+            >
+              ✨ 還沒有帳號？點此註冊新帳號（永久保存此共編專案）
+            </button>
+          )}
         </form>
 
         <div className="mt-5 pt-4 border-t border-slate-100 text-xs text-slate-500 space-y-1">

@@ -22,7 +22,7 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
   return (
     <div
       id="preview-sync-hero"
-      className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-stone-900 via-stone-800 to-amber-900 text-white p-6 sm:p-8 mb-5 shadow-xl transition-all duration-200 print-break-inside-avoid"
+      className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-stone-900 via-stone-800 to-amber-900 text-white p-4 sm:p-5 mb-2 shadow-lg transition-all duration-200 print-break-inside-avoid"
     >
       {/* 底層：專案封面圖片背景 */}
       <div
@@ -33,12 +33,12 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
       <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-900/65 to-slate-900/35" />
 
       <div className="relative z-10">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest px-3 py-1 rounded-full bg-black/35 backdrop-blur-xs border border-white/15 text-amber-200 mb-3">
-          <Plane className="w-3.5 h-3.5" />
+        <div className="inline-flex items-center gap-1.5 text-[10.5px] font-semibold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-black/35 backdrop-blur-xs border border-white/15 text-amber-200 mb-1.5">
+          <Plane className="w-3 h-3" />
           <span>TRAVEL HANDBOOK · 互動式旅行手冊</span>
         </div>
 
-        <h1 className="font-serif text-2xl sm:text-3xl font-bold leading-snug mb-2 drop-shadow-sm">
+        <h1 className="font-serif text-xl sm:text-2xl font-bold leading-snug mb-1 drop-shadow-sm">
           <SchemeCPlaceholder
             value={guideTitle}
             placeholder="大標題"
@@ -48,7 +48,7 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
           />
         </h1>
 
-        <div className="text-sm sm:text-base text-amber-200/95 font-medium mb-3 drop-shadow-xs">
+        <div className="text-xs sm:text-sm text-amber-200/95 font-medium mb-2 drop-shadow-xs">
           <SchemeCPlaceholder
             value={guideSubtitle}
             placeholder="副標題：例 5天4夜 自由行手冊"
@@ -61,7 +61,7 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
         {(companions.trim().length > 0 || isEditable) && (
           <div
             id="preview-sync-companions"
-            className="inline-flex flex-wrap items-center gap-1.5 bg-black/35 backdrop-blur-xs border border-white/20 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-amber-100 font-medium mb-4 transition-all duration-200"
+            className="inline-flex flex-wrap items-center gap-1.5 bg-black/35 backdrop-blur-xs border border-white/20 rounded-lg px-2.5 py-1 text-xs text-amber-100 font-medium mb-2 transition-all duration-200"
           >
             <span className="font-bold text-amber-300">👥 旅行夥伴：</span>
             <SchemeCPlaceholder
@@ -74,9 +74,9 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
           </div>
         )}
 
-        <div className="bg-black/45 backdrop-blur-xs border-l-4 border-amber-400 rounded-xl p-3.5 text-xs sm:text-sm text-stone-100 leading-relaxed">
-          <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-xs mb-1">
-            <Sparkles className="w-3.5 h-3.5" />
+        <div className="bg-black/45 backdrop-blur-xs border-l-4 border-amber-400 rounded-lg p-2.5 text-xs text-stone-100 leading-relaxed">
+          <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-[11.5px] mb-0.5">
+            <Sparkles className="w-3 h-3" />
             <span>行程摘要與重點提醒</span>
           </div>
           <SchemeCPlaceholder

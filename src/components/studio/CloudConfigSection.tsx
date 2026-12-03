@@ -38,6 +38,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
   const setSettingsModalOpen = useAuthStore((s) => s.setSettingsModalOpen);
 
   const [copiedToast, setCopiedToast] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
   const [showCollabList, setShowCollabList] = useState(false);
 
   const isGuest = currentUser?.role === 'guest';
@@ -85,40 +86,67 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
   };
 
   return (
-    <section className="bg-[#ebf8ff] border-2 border-[#3182ce] rounded-lg px-2.5 py-2 mb-2 shadow-2xs">
-      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
-        <div className="flex items-center gap-2">
-          <div className="text-[14.5px] leading-tight font-bold text-[#2b6cb0] border-l-4 border-[#3182ce] pl-2">
+    <details
+      open={isOpen}
+      className={`group rounded-lg overflow-hidden mb-2 transition-all duration-150 ${
+        isOpen
+          ? 'bg-[#fffcf9] border-2 border-[#c86d51] ring-2 ring-[#c86d51]/25 shadow-md'
+          : 'bg-white border border-[#dcd7d0] shadow-2xs'
+      }`}
+    >
+      <summary
+        onClick={(e) => {
+          e.preventDefault();
+          setIsOpen((prev) => !prev);
+        }}
+        className={`list-none cursor-pointer select-none flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 transition-colors ${
+          isOpen
+            ? 'bg-[#334155] text-[#fde68a]'
+            : 'bg-[#475569] hover:bg-[#3b495c] text-[#f8fafc]'
+        }`}
+      >
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="text-[14px] leading-tight font-bold border-l-4 border-[#c86d51] pl-2">
             共編設定
           </div>
           {!isProjectOwner && (
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-slate-100 border border-white/25">
               👤 擁有者：{ownerName || currentProjectMeta?.ownerName || '主揪'}（ID 唯讀）
             </span>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div
+          className="flex flex-wrap items-center gap-1.5"
+          onClick={(e) => e.stopPropagation()}
+        >
           {/* 專案主人專屬：平時收合的「👥 共編人清單 (N)」按鈕 */}
           {isProjectOwner && (
             <button
               type="button"
-              onClick={() => setShowCollabList((prev) => !prev)}
-              className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-md border transition-colors cursor-pointer ${
-                showCollabList
-                  ? 'bg-indigo-600 border-indigo-600 text-white'
-                  : 'bg-white border-indigo-300 text-indigo-700 hover:bg-indigo-50'
+              onClick={() => {
+                if (!isOpen) {
+                  setIsOpen(true);
+                  setShowCollabList(true);
+                } else {
+                  setShowCollabList((prev) => !prev);
+                }
+              }}
+              className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-md border transition-colors cursor-pointer ${
+                showCollabList && isOpen
+                  ? 'bg-[#c86d51] border-[#c86d51] text-white'
+                  : 'bg-white/15 border-white/25 text-slate-100 hover:bg-white/25'
               }`}
             >
               <span>👥 共編人清單 ({activeCollaborators.length})</span>
-              <span className="text-[10px]">{showCollabList ? '▲' : '▼'}</span>
+              <span className="text-[10px]">{showCollabList && isOpen ? '▲' : '▼'}</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white cursor-pointer shadow-xs transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-md bg-white hover:bg-slate-100 text-slate-800 cursor-pointer shadow-xs transition-colors"
           >
             <span>
               {copiedToast ? '✅ 已複製共編連結！' : '🔗 複製共編連結'}
@@ -129,18 +157,23 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
             <button
               type="button"
               onClick={() => setSettingsModalOpen(true)}
-              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1.5 rounded-md bg-white border border-blue-300 text-blue-700 hover:bg-blue-50 cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-md bg-white/15 border border-white/25 text-slate-100 hover:bg-white/25 cursor-pointer"
             >
               <span>📂 本機備份 ({settings.localFolderName})</span>
             </button>
           )}
-        </div>
-      </div>
 
+          <span className="text-xs text-slate-300 font-semibold group-open:rotate-180 transition-transform ml-0.5 pointer-events-none">
+            ▼
+          </span>
+        </div>
+      </summary>
+
+      <div className="p-2.5">
       {/* 點擊「👥 共編人清單」後才展開的名單面板（平時隱藏不占版面） */}
       {isProjectOwner && showCollabList && (
-        <div className="mb-2.5 bg-white border border-indigo-200 rounded-lg p-2.5 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold text-indigo-950 mb-1.5 pb-1 border-b border-slate-100">
+        <div className="mb-2.5 bg-white border border-slate-200 rounded-lg p-2.5 shadow-2xs">
+          <div className="flex items-center justify-between text-xs font-bold text-slate-800 mb-1.5 pb-1 border-b border-slate-100">
             <span>👥 已加入此專案的共編旅伴（共 {activeCollaborators.length} 人）</span>
             <button
               type="button"
@@ -246,7 +279,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
         />
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-blue-200 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 mt-1.5 border-t border-slate-200 text-xs">
         <span className="text-slate-600 font-medium">
           🟢 共編狀態：{syncMessage} {lastSyncedAt && `(${lastSyncedAt})`}
         </span>
@@ -255,7 +288,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
             type="button"
             onClick={onSyncNow}
             disabled={syncStatus === 'syncing'}
-            className="bg-white border border-blue-400 text-blue-700 hover:bg-blue-50 px-2.5 py-1 rounded font-semibold cursor-pointer"
+            className="bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 px-2.5 py-1 rounded font-semibold cursor-pointer"
           >
             🔄 同步最新
           </button>
@@ -263,12 +296,13 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
             type="button"
             onClick={() => onPushNow()}
             disabled={syncStatus === 'syncing'}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded font-semibold cursor-pointer"
+            className="bg-[#475569] hover:bg-[#334155] text-white px-2.5 py-1 rounded font-semibold cursor-pointer"
           >
             ☁️ 立即推播
           </button>
         </div>
       </div>
-    </section>
+      </div>
+    </details>
   );
 };

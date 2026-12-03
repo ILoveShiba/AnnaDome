@@ -9,6 +9,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 export interface HeaderBarProps {
   lastSavedAt: string;
   onEnableCoEditing?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
 /**
@@ -19,6 +20,7 @@ export interface HeaderBarProps {
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   lastSavedAt,
   onEnableCoEditing,
+  onOpenMobileMenu,
 }) => {
   const guideTitle = useGuideStore((s) => s.guideTitle);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
@@ -33,8 +35,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const importFromJSON = useGuideStore((s) => s.importFromJSON);
   const resetToDefault = useGuideStore((s) => s.resetToDefault);
   const setPreviewModalOpen = useGuideStore((s) => s.setPreviewModalOpen);
+  const reloadProjectsForUser = useGuideStore((s) => s.reloadProjectsForUser);
+  const joinSharedRoomProject = useGuideStore((s) => s.joinSharedRoomProject);
 
   const currentUser = useAuthStore((s) => s.currentUser);
+  const register = useAuthStore((s) => s.register);
   const setSettingsModalOpen = useAuthStore((s) => s.setSettingsModalOpen);
   const logout = useAuthStore((s) => s.logout);
   const isGuest = currentUser?.role === 'guest';
@@ -43,6 +48,32 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const [justSavedToast, setJustSavedToast] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [guestRegOpen, setGuestRegOpen] = useState(false);
+  const [regUsername, setRegUsername] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regError, setRegError] = useState('');
+
+  const handleGuestUpgradeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRegError('');
+    const targetRoom = (firebaseRoomId || currentUser?.guestRoomId || currentProjectId || '').trim();
+    const res = register(regUsername, regPassword);
+    if (!res.ok) {
+      setRegError(res.message);
+      return;
+    }
+    const newUser = useAuthStore.getState().currentUser;
+    if (newUser) {
+      reloadProjectsForUser(newUser.userId);
+      if (targetRoom) {
+        await joinSharedRoomProject(targetRoom, false);
+      }
+    }
+    setGuestRegOpen(false);
+    setRegUsername('');
+    setRegPassword('');
+    alert('🎉 註冊新帳號成功！此共編專案已自動加入您的個人大廳。');
+  };
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -114,7 +145,17 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         className="bg-[#0f172a] text-white px-4 py-1.5 border-b border-slate-800"
       >
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 min-h-[26px]">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            {!isGuest && onOpenMobileMenu && (
+              <button
+                type="button"
+                onClick={onOpenMobileMenu}
+                title="開啟側邊選單"
+                className="md:hidden bg-slate-800 hover:bg-slate-700 text-white px-2 py-1 rounded-lg text-xs font-bold cursor-pointer"
+              >
+                ☰
+              </button>
+            )}
             {!isGuest ? (
               <button
                 type="button"
@@ -172,13 +213,27 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={logout}
-                className="bg-rose-900 hover:bg-rose-800 text-rose-100 border border-rose-700 px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
-              >
-                🚪 離開共編
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRegUsername(currentUser?.username || '');
+                    setRegPassword('');
+                    setRegError('');
+                    setGuestRegOpen(true);
+                  }}
+                  className="bg-blue-600 hover:bg-blue-500 text-white border border-blue-400/50 px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  ✨ 註冊新帳號
+                </button>
+                <button
+                  type="button"
+                  onClick={logout}
+                  className="bg-rose-900 hover:bg-rose-800 text-rose-100 border border-rose-700 px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  🚪 離開共編
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -188,7 +243,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       <div className="max-w-7xl mx-auto px-3 py-1.5">
         <div className="bg-gradient-to-r from-[#0d1b2a] via-[#1b263b] to-[#0d1b2a] text-white px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <h1 className="m-0 text-sm sm:text-[16.5px] font-bold text-[#f4d068] flex items-center gap-1.5">
-            <span>✈️ 旅行手冊一鍵產生器</span>
+            <span>旅行手冊一鍵產生器</span>
           </h1>
 
           {/* 主按鈕：開啟共同編輯 ＋ 即時預覽 ＋ 更多工具下拉選單 */}
@@ -279,6 +334,88 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </div>
         </div>
       </div>
+      {/* 訪客於共編室內直接「✨ 註冊新帳號」升級彈窗 */}
+      {guestRegOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setGuestRegOpen(false)}
+        >
+          <div
+            className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-200">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  ✨ 註冊新帳號（旅伴行程共編室）
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  註冊後將自動把此共編專案保存進您的個人大廳
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGuestRegOpen(false)}
+                className="text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded font-bold cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleGuestUpgradeSubmit} className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  帳號名稱 (至少 2 字元)
+                </label>
+                <input
+                  type="text"
+                  value={regUsername}
+                  onChange={(e) => setRegUsername(e.target.value)}
+                  placeholder="請輸入想建立的帳號名稱"
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">
+                  設定密碼
+                </label>
+                <input
+                  type="password"
+                  value={regPassword}
+                  onChange={(e) => setRegPassword(e.target.value)}
+                  placeholder="請設定登入密碼"
+                  required
+                  className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              {regError && (
+                <div className="bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold px-3 py-2 rounded-lg">
+                  ⚠️ {regError}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setGuestRegOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer shadow-xs"
+                >
+                  ✨ 確認註冊並保留專案
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

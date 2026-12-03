@@ -18,6 +18,15 @@ details > summary::-webkit-details-marker {
   display: none;
 }
 
+/* 跨瀏覽器隱藏原生陽春捲軸（搭配質感漸層左右切換按鈕使用） */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* 螢幕檢視模式下，未展開的折疊面板隱藏內容 */
 @media screen {
   .accordion-collapsed {
@@ -41,11 +50,14 @@ details > summary::-webkit-details-marker {
   #app-grid,
   #guide-panel,
   #guide-scroll-viewport,
-  #guide-preview-container {
+  #guide-preview-container,
+  #preview-modal-overlay,
+  #preview-modal-dialog,
+  #guide-modal-preview-container {
     display: block !important;
     position: static !important;
     width: 100% !important;
-    max-width: 100% !important;
+    max-width: none !important;
     max-height: none !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -64,7 +76,6 @@ details > summary::-webkit-details-marker {
   #mini-nav,
   #sticky-top-header,
   #studio-panel,
-  #preview-modal-overlay,
   #generatorActionBar {
     display: none !important;
   }
