@@ -167,7 +167,7 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
               type="button"
               disabled={isUploadingCover}
               onClick={() => coverFileInputRef.current?.click()}
-              className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+              className="bg-[#c86d51] hover:bg-[#b55e43] disabled:opacity-50 text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               {isUploadingCover ? '處理中...' : '📁 上傳照片'}
             </button>

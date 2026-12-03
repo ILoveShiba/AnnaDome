@@ -9,12 +9,17 @@ export interface CloudConfigSectionProps {
   lastSyncedAt: string;
   onSyncNow: () => void;
   onPushNow: () => Promise<boolean> | void;
+  isActive?: boolean;
+  isOpen?: boolean;
+  onToggleOpen?: () => void;
+  onRequestOpen?: () => void;
 }
 
 /**
  * 單一專案共編設定與專屬連結分享區塊：
  * - 僅針對當前開啟的特定旅遊專案設定共編
- * - 專案主人專屬：提供預設收合的「👥 共編人清單 (N)」按鈕，點擊才展開檢視或移除共編者，平時完全不占版面
+ * - 納入第一層大標題手風琴互斥收合（預設收合，點選其他大標題時自動收合）
+ * - 專案主人專屬：提供預設收合的「👥 共編人清單 (N)」按鈕，點擊才展開檢視或移除共編者
  */
 export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
   syncStatus,
@@ -22,6 +27,10 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
   lastSyncedAt,
   onSyncNow,
   onPushNow,
+  isActive = false,
+  isOpen = false,
+  onToggleOpen,
+  onRequestOpen,
 }) => {
   const firebaseRoomId = useGuideStore((s) => s.firebaseRoomId);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
@@ -38,7 +47,6 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
   const setSettingsModalOpen = useAuthStore((s) => s.setSettingsModalOpen);
 
   const [copiedToast, setCopiedToast] = useState(false);
-  const [isOpen, setIsOpen] = useState(false);
   const [showCollabList, setShowCollabList] = useState(false);
 
   const isGuest = currentUser?.role === 'guest';
@@ -85,11 +93,14 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
     setTimeout(() => setCopiedToast(false), 3000);
   };
 
+  const isHighlighted = Boolean(isActive || isOpen);
+
   return (
     <details
+      id="studio-sec-coedit"
       open={isOpen}
       className={`group rounded-lg overflow-hidden mb-2 transition-all duration-150 ${
-        isOpen
+        isHighlighted
           ? 'bg-[#fffcf9] border-2 border-[#c86d51] ring-2 ring-[#c86d51]/25 shadow-md'
           : 'bg-white border border-[#dcd7d0] shadow-2xs'
       }`}
@@ -97,10 +108,10 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
       <summary
         onClick={(e) => {
           e.preventDefault();
-          setIsOpen((prev) => !prev);
+          onToggleOpen?.();
         }}
         className={`list-none cursor-pointer select-none flex flex-wrap items-center justify-between gap-1.5 px-3 py-2 transition-colors ${
-          isOpen
+          isHighlighted
             ? 'bg-[#334155] text-[#fde68a]'
             : 'bg-[#475569] hover:bg-[#3b495c] text-[#f8fafc]'
         }`}
@@ -109,6 +120,11 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
           <div className="text-[14px] leading-tight font-bold border-l-4 border-[#c86d51] pl-2">
             共編設定
           </div>
+          {isHighlighted && (
+            <span title="目前編輯中" className="text-xs leading-none shrink-0">
+              ✏️
+            </span>
+          )}
           {!isProjectOwner && (
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/15 text-slate-100 border border-white/25">
               👤 擁有者：{ownerName || currentProjectMeta?.ownerName || '主揪'}（ID 唯讀）
@@ -126,7 +142,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
               type="button"
               onClick={() => {
                 if (!isOpen) {
-                  setIsOpen(true);
+                  onRequestOpen?.();
                   setShowCollabList(true);
                 } else {
                   setShowCollabList((prev) => !prev);
@@ -146,7 +162,11 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
           <button
             type="button"
             onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-md bg-white hover:bg-slate-100 text-slate-800 cursor-pointer shadow-xs transition-colors"
+            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-md border cursor-pointer transition-colors ${
+              copiedToast
+                ? 'bg-[#c86d51] border-[#c86d51] text-white'
+                : 'bg-white/15 border-white/25 text-slate-100 hover:bg-white/25'
+            }`}
           >
             <span>
               {copiedToast ? '✅ 已複製共編連結！' : '🔗 複製共編連結'}
@@ -288,7 +308,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
             type="button"
             onClick={onSyncNow}
             disabled={syncStatus === 'syncing'}
-            className="bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 px-2.5 py-1 rounded font-semibold cursor-pointer"
+            className="bg-[#475569] hover:bg-[#334155] text-white px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors"
           >
             🔄 同步最新
           </button>
@@ -296,7 +316,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
             type="button"
             onClick={() => onPushNow()}
             disabled={syncStatus === 'syncing'}
-            className="bg-[#475569] hover:bg-[#334155] text-white px-2.5 py-1 rounded font-semibold cursor-pointer"
+            className="bg-[#475569] hover:bg-[#334155] text-white px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors"
           >
             ☁️ 立即推播
           </button>

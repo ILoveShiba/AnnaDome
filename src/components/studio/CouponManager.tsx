@@ -116,7 +116,7 @@ export const CouponManager: React.FC<{
         <button
           type="button"
           onClick={addCoupon}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer"
+          className="bg-[#c86d51] hover:bg-[#b55e43] text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors"
         >
           + 新增優惠券
         </button>

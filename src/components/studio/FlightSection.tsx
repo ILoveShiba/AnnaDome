@@ -235,7 +235,7 @@ export const FlightSection: React.FC<{
           <button
             type="button"
             onClick={() => addFlight('outbound')}
-            className="bg-[#1a2a3a] hover:bg-[#0f172a] text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer"
+            className="bg-[#c86d51] hover:bg-[#b55e43] text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors"
           >
             + 新增去程航班
           </button>

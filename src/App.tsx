@@ -214,6 +214,10 @@ export const App: React.FC = () => {
                   lastSyncedAt={lastSyncedAt}
                   onSyncNow={syncWithCloud}
                   onPushNow={pushToCloud}
+                  isActive={activeSectionId === 'studio-sec-coedit'}
+                  isOpen={Boolean(openSections['studio-sec-coedit'])}
+                  onToggleOpen={() => handleToggleSectionExclusive('studio-sec-coedit')}
+                  onRequestOpen={() => handleJumpSectionExclusive('studio-sec-coedit')}
                 />
 
                 <BasicInfoSection
