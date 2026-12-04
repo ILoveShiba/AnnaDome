@@ -11,17 +11,20 @@ export interface HeaderBarProps {
   lastSavedAt: string;
   onEnableCoEditing?: () => void;
   onOpenMobileMenu?: () => void;
+  anchorBar?: React.ReactNode;
 }
 
 /**
- * 雙層精簡常駐頂部導覽與標題列 (#sticky-top-header)：
+ * 置頂常駐導覽、標題與快速章節跳轉列 (#sticky-top-header)：
  * - 固定於畫面最上方 (sticky top-0 z-40)
- * - 將「自動儲存狀態」整合至第一層，並將「資料備份 / 資料匯入 / 清空內容」收納進「⋯ 更多工具」選單，大幅釋放垂直畫面空間
+ * - 將「自動儲存狀態」整合至第一層，並將「資料備份 / 資料匯入 / 清空內容」收納進「⋯ 更多工具」選單
+ * - 「💾 儲存」與「👁️ 即時預覽」集中於畫面右下角懸浮操作列
  */
 export const HeaderBar: React.FC<HeaderBarProps> = ({
   lastSavedAt,
   onEnableCoEditing,
   onOpenMobileMenu,
+  anchorBar,
 }) => {
   const guideTitle = useGuideStore((s) => s.guideTitle);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
@@ -31,11 +34,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const updateField = useGuideStore((s) => s.updateField);
   const returnToHub = useGuideStore((s) => s.returnToHub);
   const createNewBlankTripAndEnter = useGuideStore((s) => s.createNewBlankTripAndEnter);
-  const saveCurrentProjectToHub = useGuideStore((s) => s.saveCurrentProjectToHub);
   const getSnapshot = useGuideStore((s) => s.getSnapshot);
   const importFromJSON = useGuideStore((s) => s.importFromJSON);
   const resetToDefault = useGuideStore((s) => s.resetToDefault);
-  const setPreviewModalOpen = useGuideStore((s) => s.setPreviewModalOpen);
   const reloadProjectsForUser = useGuideStore((s) => s.reloadProjectsForUser);
   const joinSharedRoomProject = useGuideStore((s) => s.joinSharedRoomProject);
 
@@ -48,7 +49,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [justSavedToast, setJustSavedToast] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [guestRegOpen, setGuestRegOpen] = useState(false);
   const [regUsername, setRegUsername] = useState('');
@@ -116,12 +116,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
-
-  const handleSaveToHub = () => {
-    saveCurrentProjectToHub();
-    setJustSavedToast(true);
-    setTimeout(() => setJustSavedToast(false), 1800);
-  };
 
   const handleExportJson = () => {
     setMoreMenuOpen(false);
@@ -240,14 +234,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
 
                 <button
                   type="button"
-                  onClick={handleSaveToHub}
-                  className="bg-emerald-700 hover:bg-emerald-600 text-white px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {justSavedToast ? '✅ 已同步' : '💾 儲存'}
-                </button>
-
-                <button
-                  type="button"
                   onClick={createNewBlankTripAndEnter}
                   className="bg-slate-700 hover:bg-slate-600 text-slate-100 border border-slate-600 px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                 >
@@ -282,13 +268,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
       </nav>
 
       {/* 第二層：精簡標題橫幅與主功能列 */}
-      <div className="max-w-7xl mx-auto px-3 py-1.5">
+      <div className="max-w-7xl mx-auto px-3 pt-1.5 pb-1">
         <div className="bg-gradient-to-r from-[#0d1b2a] via-[#1b263b] to-[#0d1b2a] text-white px-3.5 py-2 rounded-lg flex flex-wrap items-center justify-between gap-2 shadow-xs">
           <h1 className="m-0 text-sm sm:text-[16.5px] font-bold text-[#f4d068] flex items-center gap-1.5">
-            <span>旅行手冊一鍵產生器</span>
+            <span>旅行手冊製作系統</span>
           </h1>
 
-          {/* 主按鈕：開啟共同編輯 ＋ 即時預覽 ＋ 更多工具下拉選單 */}
+          {/* 主按鈕：開啟共同編輯 ＋ 更多工具下拉選單 */}
           <div className="flex flex-wrap items-center gap-1.5">
             {!isGuest && (
               <button
@@ -315,18 +301,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 {coEditActive ? '👥 共同編輯開啟中' : '🤝 開啟共同編輯'}
               </button>
             )}
-
-            <button
-              type="button"
-              id="btnPreview"
-              onClick={() => {
-                saveCurrentProjectToHub();
-                setPreviewModalOpen(true);
-              }}
-              className="bg-[#c86d51] hover:bg-[#b55e43] border border-amber-400/50 text-white px-3 py-1 rounded-md text-xs font-bold cursor-pointer inline-flex items-center gap-1 shadow-xs"
-            >
-              👁️ 即時預覽
-            </button>
 
             <input
               ref={fileInputRef}
@@ -376,6 +350,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 第三層：常駐置頂「快速章節跳轉錨點列」（🌟 基本 ~ 📝 備註 ＋ ⇅ 展開/收合） */}
+      {anchorBar && (
+        <div className="max-w-4xl mx-auto px-3 sm:px-5">
+          {anchorBar}
+        </div>
+      )}
       {/* 訪客於共編室內直接「✨ 註冊新帳號」升級彈窗 */}
       {guestRegOpen && (
         <div

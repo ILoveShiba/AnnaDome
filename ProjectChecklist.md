@@ -1,4 +1,4 @@
-# ✈️ 旅遊手冊管理中心 & 旅行手冊一鍵產生器 — 開發進度與功能規格清單
+# ✈️ 旅遊手冊管理中心 & 旅行手冊製作系統 — 開發進度與功能規格清單
 
 本文件記錄系統自初始化重構、專案大廳改版、細節優化至後續 **會員系統、全域儲存設定中心與 GitHub Pages 公開部署** 的所有工作項目。
 
@@ -130,7 +130,10 @@
             - [x] **莫蘭迪石板藍配色（方案 A）＋ 全層級手風琴互斥收合 ＋ 按鈕色系統一**：
                 - [x] 9 大章節大標改為莫蘭迪石板藍（一般 `#475569` 搭柔和白字 `#f8fafc`；編輯中 `#334155` 搭暖金字 `#fde68a` ＋ **`✏️`**），共編設定採莫蘭迪石板藍同步配色且預設收合，標題列按鈕統一改為半透白霧（`🔗 複製共編連結`、`👥 共編人清單`、`📂 本機備份`），內部動作按鈕統一為深石板藍 `#475569`（`🔄 同步最新`、`☁️ 立即推播`）
                 - [x] 即時預覽第一層大章節標題改為深灰藍底 `#3e4f63`（展開 `#334155`）搭白字與暖金圖示，第二層 `Day` 維持柔和淺暖底形成三層清晰層次
-                - [x] **全層級手風琴互斥展開**：編輯區第一層（`共編設定` ＋ 9 大章節）、第二層每日行程 `Day 1 / Day 2...`（升級為可折疊且預設收合）、第三層單日 `景點 #1 / #2...`，以及即時預覽第一層大章節與第二層 `Day 1 / Day 2...`，皆改為「點開這一項時，同層其他項自動收合」（手動「全部展開」與 PDF 列印不受限制）
+                - [x] **全層級手風琴互斥展開（含第三層景點獨立保持展開）**：編輯區第一層（`共編設定` ＋ 9 大章節）、第二層每日行程 `Day 1 / Day 2...`，以及即時預覽第一層大章節與第二層 `Day 1 / Day 2...`，皆為「點開這一項時，同層其他項自動收合」；點開某一天時**該天所有景點預設全部展開**，且編輯／切換單一景點時**其他景點保持展開不收合**（手動「收合景點」仍可一鍵切換）
+                - [x] **即時預覽與下載網頁「未填資料隱藏範例與空白欄位」＋ 航班字級放大**：唯讀預覽（[SchemeCPlaceholder.tsx](file:///d:/AnnaDome/src/components/common/SchemeCPlaceholder.tsx)、[HeroBannerView.tsx](file:///d:/AnnaDome/src/components/guide-view/HeroBannerView.tsx)、[FlightView.tsx](file:///d:/AnnaDome/src/components/guide-view/FlightView.tsx)、[HotelView.tsx](file:///d:/AnnaDome/src/components/guide-view/HotelView.tsx)、[ItineraryView.tsx](file:///d:/AnnaDome/src/components/guide-view/ItineraryView.tsx)、[ShoppingView.tsx](file:///d:/AnnaDome/src/components/guide-view/ShoppingView.tsx)、[GuideContainer.tsx](file:///d:/AnnaDome/src/components/guide-view/GuideContainer.tsx)）與單檔下載網頁檢視模式（[singleFileCompiler.ts](file:///d:/AnnaDome/src/services/singleFileCompiler.ts)）全面隱藏所有未填的 `(例：...)` 範例提示與空欄位；同步放大航班「去程／回程航班」標籤（`text-sm`）、「時間」與「機場路線」（`text-sm sm:text-[15px] font-semibold`）字級
+                - [x] **系統正名「旅行手冊製作系統」、章節選單整併置頂與右下角懸浮操作列**：將標題改為「旅行手冊製作系統」，把「快速章節跳轉錨點列（`🌟 基本` ~ `📝 備註` ＋ `⇅ 展開/收合`）」整併進 `#sticky-top-header` 實現全尺寸無縫置頂；移除頂部右側「💾 儲存」與「👁️ 即時預覽」，集中整合至畫面右下角懸浮操作列（`💾 儲存` ＋ `👁️ 即時預覽`）
+                - [x] **共編邀請文稿一鍵複製（風格 C ＋ 備用純網址按鈕）** ([CloudConfigSection.tsx](file:///d:/AnnaDome/src/components/studio/CloudConfigSection.tsx))：點擊「🔗 複製共編連結」自動推播並整段複製含出發日期（`YYYY年MM月DD日`，未填自動省略）、大標題、共編網址與訪客／Google 登入引導提示之邀請訊息；展開共編設定內另附「📋 僅複製純網址」按鈕備用
                 - [x] **全站「新增／上傳」類按鈕統一為暖陶磚紅 (`#c86d51` / hover `#b55e43` 白字)**：涵蓋 `📁 上傳照片`、`+ 新增去程航班`、`+ 新增回程航班`、`+ 新增飯店`、`+ 新增天數`、`+ 新增景點時段`、`+ 新增購物項目`、`+ 新增優惠券`、`+ 新增票券 / 文件`
                 - [x] 第二層編輯子區塊（去程／回程航班區與航段卡、住宿飯店卡、每日行程 DayCard、景點 SpotCard、購物項目列、優惠券卡、票券文件卡）全面加上亮藍聚焦提示外框 (`focus-within:border-blue-500 ring-2`)
                 - [x] 即時預覽區（`PreviewModal`、`HeroBannerView`、`DetailsAccordion` 與各預覽卡片）大幅縮減外框間距與內距，同畫面可多呈現約 35%~40% 資訊

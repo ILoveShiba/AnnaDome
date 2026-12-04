@@ -38,25 +38,29 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
           <span>TRAVEL HANDBOOK · 互動式旅行手冊</span>
         </div>
 
-        <h1 className="font-serif text-xl sm:text-2xl font-bold leading-snug mb-1 drop-shadow-sm">
-          <SchemeCPlaceholder
-            value={guideTitle}
-            placeholder="大標題"
-            isEditable={isEditable}
-            onValueChange={(val) => updateField('guideTitle', val)}
-            className="text-white !font-bold"
-          />
-        </h1>
+        {(guideTitle.trim().length > 0 || isEditable) && (
+          <h1 className="font-serif text-xl sm:text-2xl font-bold leading-snug mb-1 drop-shadow-sm">
+            <SchemeCPlaceholder
+              value={guideTitle}
+              placeholder="大標題"
+              isEditable={isEditable}
+              onValueChange={(val) => updateField('guideTitle', val)}
+              className="text-white !font-bold"
+            />
+          </h1>
+        )}
 
-        <div className="text-xs sm:text-sm text-amber-200/95 font-medium mb-2 drop-shadow-xs">
-          <SchemeCPlaceholder
-            value={guideSubtitle}
-            placeholder="副標題：例 5天4夜 自由行手冊"
-            isEditable={isEditable}
-            onValueChange={(val) => updateField('guideSubtitle', val)}
-            className="text-amber-200"
-          />
-        </div>
+        {(guideSubtitle.trim().length > 0 || isEditable) && (
+          <div className="text-xs sm:text-sm text-amber-200/95 font-medium mb-2 drop-shadow-xs">
+            <SchemeCPlaceholder
+              value={guideSubtitle}
+              placeholder="副標題：例 5天4夜 自由行手冊"
+              isEditable={isEditable}
+              onValueChange={(val) => updateField('guideSubtitle', val)}
+              className="text-amber-200"
+            />
+          </div>
+        )}
 
         {(companions.trim().length > 0 || isEditable) && (
           <div
@@ -74,20 +78,22 @@ export const HeroBannerView: React.FC<HeroBannerViewProps> = ({ isEditable }) =>
           </div>
         )}
 
-        <div className="bg-black/45 backdrop-blur-xs border-l-4 border-amber-400 rounded-lg p-2.5 text-xs text-stone-100 leading-relaxed">
-          <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-[11.5px] mb-0.5">
-            <Sparkles className="w-3 h-3" />
-            <span>行程摘要與重點提醒</span>
+        {(guideSummary.trim().length > 0 || isEditable) && (
+          <div className="bg-black/45 backdrop-blur-xs border-l-4 border-amber-400 rounded-lg p-2.5 text-xs text-stone-100 leading-relaxed">
+            <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-[11.5px] mb-0.5">
+              <Sparkles className="w-3 h-3" />
+              <span>行程摘要與重點提醒</span>
+            </div>
+            <SchemeCPlaceholder
+              value={guideSummary}
+              placeholder="例：精選市區與近郊景點，點擊各項目即可直接開啟 Google Maps 導航"
+              isEditable={isEditable}
+              multiline
+              onValueChange={(val) => updateField('guideSummary', val)}
+              className="text-stone-100"
+            />
           </div>
-          <SchemeCPlaceholder
-            value={guideSummary}
-            placeholder="例：精選市區與近郊景點，點擊各項目即可直接開啟 Google Maps 導航"
-            isEditable={isEditable}
-            multiline
-            onValueChange={(val) => updateField('guideSummary', val)}
-            className="text-stone-100"
-          />
-        </div>
+        )}
       </div>
     </div>
   );

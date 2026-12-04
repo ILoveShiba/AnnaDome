@@ -16,12 +16,29 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
   const updateHotel = useGuideStore((s) => s.updateHotel);
   const deleteHotel = useGuideStore((s) => s.deleteHotel);
 
+  const visibleHotels = isEditable
+    ? hotels
+    : hotels.filter((h) =>
+        Boolean(
+          (h.name && h.name.trim()) ||
+            (h.engName && h.engName.trim()) ||
+            (h.checkIn && h.checkIn.trim()) ||
+            (h.checkOut && h.checkOut.trim()) ||
+            (h.address && h.address.trim()) ||
+            (h.trans && h.trans.trim())
+        )
+      );
+
+  if (!isEditable && visibleHotels.length === 0) {
+    return null;
+  }
+
   return (
     <div id="preview-sync-hotels" className="rounded-2xl transition-all duration-200">
       <DetailsAccordion
         accordionId="sync-hotels"
         accordionGroup="preview-section"
-        title={`住宿飯店 (${hotels.length})`}
+        title={`住宿飯店 (${visibleHotels.length})`}
         icon={<Building2 className="w-5 h-5" />}
         defaultOpen={false}
         rightActions={
@@ -33,8 +50,13 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
         }
       >
         <div className="space-y-2">
-          {hotels.map((hotel, index) => {
+          {visibleHotels.map((hotel, index) => {
             const mapUrl = buildGoogleMapsSearchUrl(`${hotel.name} ${hotel.address}`.trim());
+            const hasCheckIn = Boolean(hotel.checkIn && hotel.checkIn.trim());
+            const hasCheckOut = Boolean(hotel.checkOut && hotel.checkOut.trim());
+            const hasDates = hasCheckIn || hasCheckOut;
+            const hasAddress = Boolean(hotel.address && hotel.address.trim());
+            const hasTrans = Boolean(hotel.trans && hotel.trans.trim());
 
             return (
               <div
@@ -54,7 +76,7 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
                         isEditable={isEditable}
                         onValueChange={(val) => updateHotel(hotel.id, { name: val })}
                       />
-                      {(hotel.engName || isEditable) && (
+                      {(hotel.engName?.trim() || isEditable) && (
                         <span className="text-xs font-normal text-stone-500">
                           <SchemeCPlaceholder
                             value={hotel.engName || ''}
@@ -91,55 +113,67 @@ export const HotelView: React.FC<HotelViewProps> = ({ isEditable }) => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-stone-600 mt-2">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <Calendar className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    <span className="font-semibold">入住期間：</span>
-                    {isEditable ? (
-                      <div className="inline-flex items-center gap-1">
-                        <input
-                          type="date"
-                          value={hotel.checkIn}
-                          onChange={(e) => updateHotel(hotel.id, { checkIn: e.target.value })}
-                          className="border border-stone-300 rounded px-1.5 py-0.5 text-xs bg-white"
-                        />
-                        <span>~</span>
-                        <input
-                          type="date"
-                          value={hotel.checkOut}
-                          onChange={(e) => updateHotel(hotel.id, { checkOut: e.target.value })}
-                          className="border border-stone-300 rounded px-1.5 py-0.5 text-xs bg-white"
+                {(isEditable || hasDates || hasAddress) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-stone-600 mt-2">
+                    {(isEditable || hasDates) && (
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <Calendar className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                        <span className="font-semibold">入住期間：</span>
+                        {isEditable ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="date"
+                              value={hotel.checkIn}
+                              onChange={(e) => updateHotel(hotel.id, { checkIn: e.target.value })}
+                              className="border border-stone-300 rounded px-1.5 py-0.5 text-xs bg-white"
+                            />
+                            <span>~</span>
+                            <input
+                              type="date"
+                              value={hotel.checkOut}
+                              onChange={(e) => updateHotel(hotel.id, { checkOut: e.target.value })}
+                              className="border border-stone-300 rounded px-1.5 py-0.5 text-xs bg-white"
+                            />
+                          </div>
+                        ) : (
+                          <span>
+                            {hasCheckIn && hasCheckOut
+                              ? `${hotel.checkIn} ~ ${hotel.checkOut}`
+                              : hasCheckIn
+                                ? `入住 ${hotel.checkIn}`
+                                : `退房 ${hotel.checkOut}`}
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {(isEditable || hasAddress) && (
+                      <div className="flex items-center gap-1.5">
+                        <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                        <span className="font-semibold">地址：</span>
+                        <SchemeCPlaceholder
+                          value={hotel.address}
+                          placeholder="例：東京都中央區銀座 8-13-1"
+                          isEditable={isEditable}
+                          onValueChange={(val) => updateHotel(hotel.id, { address: val })}
                         />
                       </div>
-                    ) : (
-                      <span>
-                        {hotel.checkIn || '(未填入住日)'} ~ {hotel.checkOut || '(未填退房日)'}
-                      </span>
                     )}
                   </div>
+                )}
 
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                    <span className="font-semibold">地址：</span>
+                {(isEditable || hasTrans) && (
+                  <div className="flex items-start gap-1.5 text-xs text-stone-600 mt-2 pt-2 border-t border-stone-200/70">
+                    <Train className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
+                    <span className="font-semibold shrink-0">交通方式：</span>
                     <SchemeCPlaceholder
-                      value={hotel.address}
-                      placeholder="例：東京都中央區銀座 8-13-1"
+                      value={hotel.trans}
+                      placeholder="例：新橋站 1 號出口步行 4 分鐘"
                       isEditable={isEditable}
-                      onValueChange={(val) => updateHotel(hotel.id, { address: val })}
+                      onValueChange={(val) => updateHotel(hotel.id, { trans: val })}
                     />
                   </div>
-                </div>
-
-                <div className="flex items-start gap-1.5 text-xs text-stone-600 mt-2 pt-2 border-t border-stone-200/70">
-                  <Train className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-                  <span className="font-semibold shrink-0">交通方式：</span>
-                  <SchemeCPlaceholder
-                    value={hotel.trans}
-                    placeholder="例：新橋站 1 號出口步行 4 分鐘"
-                    isEditable={isEditable}
-                    onValueChange={(val) => updateHotel(hotel.id, { trans: val })}
-                  />
-                </div>
+                )}
               </div>
             );
           })}

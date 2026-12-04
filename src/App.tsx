@@ -37,6 +37,7 @@ export const App: React.FC = () => {
   const [openDayId, setOpenDayId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
+  const [justSavedFabToast, setJustSavedFabToast] = useState<boolean>(false);
   const [invitedRoomId, setInvitedRoomId] = useState<string | null>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -215,17 +216,18 @@ export const App: React.FC = () => {
             lastSavedAt={lastSavedAt}
             onEnableCoEditing={pushToCloud}
             onOpenMobileMenu={() => setMobileSidebarOpen(true)}
-          />
-
-          <main id="app-main" className="mx-auto px-3 sm:px-5 max-w-4xl">
-            {/* 單欄專注編輯表單區 (#studio-panel) */}
-            <div id="studio-panel" className="no-print">
+            anchorBar={
               <SectionAnchorBar
                 activeSectionId={activeSectionId}
                 onSelectSection={handleJumpSectionExclusive}
                 onToggleAllSections={handleToggleAllSections}
               />
+            }
+          />
 
+          <main id="app-main" className="mx-auto px-3 sm:px-5 pt-2.5 max-w-4xl">
+            {/* 單欄專注編輯表單區 (#studio-panel) */}
+            <div id="studio-panel" className="no-print">
               <form
                 id="guideForm"
                 key={currentProjectId || 'none'}
@@ -364,17 +366,34 @@ export const App: React.FC = () => {
             </div>
           </main>
 
-          {/* 右下角懸浮「👁️ 即時預覽」按鈕：隨時一鍵跳出唯讀手冊預覽視窗 */}
-          <button
-            type="button"
-            onClick={() => {
-              saveCurrentProjectToHub();
-              setPreviewModalOpen(true);
-            }}
-            className="fixed bottom-5 right-5 z-40 no-print bg-[#c86d51] hover:bg-[#b55e43] text-white px-4 py-2.5 rounded-full text-sm font-bold shadow-xl border border-amber-300/60 inline-flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
-          >
-            <span>👁️ 即時預覽</span>
-          </button>
+          {/* 右下角懸浮操作列：「💾 儲存」＋「👁️ 即時預覽」 */}
+          <div className="fixed bottom-5 right-5 z-40 no-print flex items-center gap-2">
+            {currentUser?.role !== 'guest' && (
+              <button
+                type="button"
+                onClick={() => {
+                  saveCurrentProjectToHub();
+                  setJustSavedFabToast(true);
+                  window.setTimeout(() => setJustSavedFabToast(false), 1800);
+                }}
+                className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-full text-sm font-bold shadow-xl border border-emerald-400/50 inline-flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
+              >
+                <span>{justSavedFabToast ? '✅ 已儲存' : '💾 儲存'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              id="btnPreview"
+              onClick={() => {
+                saveCurrentProjectToHub();
+                setPreviewModalOpen(true);
+              }}
+              className="bg-[#c86d51] hover:bg-[#b55e43] text-white px-4 py-2.5 rounded-full text-sm font-bold shadow-xl border border-amber-300/60 inline-flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
+            >
+              <span>👁️ 即時預覽</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

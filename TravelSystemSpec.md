@@ -1,6 +1,6 @@
-# ✈️ 旅遊手冊管理中心 & 旅行手冊一鍵產生器 — React 技術規格與修正紀錄
+# ✈️ 旅遊手冊管理中心 & 旅行手冊製作系統 — React 技術規格與修正紀錄
 
-本規格書記錄使用 **React 18+ / TypeScript / Vite / Tailwind CSS / Zustand** 建構「✈️ 旅遊手冊管理中心 & 旅行手冊一鍵產生器」之完整系統架構、資料模型、元件階層以及所有最新修正紀錄。
+本規格書記錄使用 **React 18+ / TypeScript / Vite / Tailwind CSS / Zustand** 建構「✈️ 旅遊手冊管理中心 & 旅行手冊製作系統」之完整系統架構、資料模型、元件階層以及所有最新修正紀錄。
 
 ---
 
@@ -182,7 +182,9 @@ d:\AnnaDome\
      3. **「共編設定」** 區塊改為可收合 `<details>`，點擊標題即可自由展開／收合。
    * **方案 A 莫蘭迪石板藍配色、全層級手風琴互斥收合、按鈕色系統一與緊湊即時預覽**：
      1. **配色調和（方案 A）與共編按鈕統一**：編輯區第一層大標採用莫蘭迪石板藍（一般 `#475569` 搭柔和白字；編輯中 `#334155` 搭暖金字 `#fde68a` ＋ `✏️`）；共編設定與之同調且預設收合，標題列 `🔗 複製共編連結` 統一為半透白霧膠囊（與 `👥 共編人清單`、`📂 本機備份` 一致），`🔄 同步最新` 統一為深石板藍 `#475569`（與 `☁️ 立即推播` 一致）；即時預覽第一層大章節採用深灰藍 `#3e4f63`（展開 `#334155`）搭白字與暖金圖示，第二層 `Day` 維持柔和淺暖底。
-     2. **全層級手風琴互斥展開**：點開某一項時同層其他項自動收合——涵蓋編輯區 3 層（`共編設定` ＋ 9 大章節、`Day 1/2/3...`、`景點 #1/#2...`）與即時預覽 2 層（大章節、`Day 1/2/3...`）；新增天數或新增景點自動展開新項目；手動「全部展開」與 PDF 列印不受限制。
+     2. **手風琴互斥展開與景點預設全展開**：編輯區第一層（`共編設定` ＋ 9 大章節）、第二層 `Day 1/2/3...` 與即時預覽兩層維持「點開一項收合其他」；點開編輯區某一天時，該天所有景點卡預設全部展開，且編輯／點擊單一景點時不自動收合其他景點（[DayCard.tsx](file:///d:/AnnaDome/src/components/studio/ItineraryPlanner/DayCard.tsx)）。
+     3. **即時預覽與下載網頁隱藏空白範例與空欄位 ＋ 航班字級放大**：[SchemeCPlaceholder.tsx](file:///d:/AnnaDome/src/components/common/SchemeCPlaceholder.tsx) 於唯讀模式下未填寫直接回傳 `null`；[FlightView.tsx](file:///d:/AnnaDome/src/components/guide-view/FlightView.tsx) 當出發／抵達機場皆空時隱藏整個路線框與箭頭（單邊填寫則不顯示箭頭），並放大「去程／回程航班」標籤（`text-sm`）、「時間」與「機場路線」（`text-sm sm:text-[15px] font-semibold`）；[HeroBannerView.tsx](file:///d:/AnnaDome/src/components/guide-view/HeroBannerView.tsx)、[HotelView.tsx](file:///d:/AnnaDome/src/components/guide-view/HotelView.tsx)、[ItineraryView.tsx](file:///d:/AnnaDome/src/components/guide-view/ItineraryView.tsx)、[ShoppingView.tsx](file:///d:/AnnaDome/src/components/guide-view/ShoppingView.tsx)、[GuideContainer.tsx](file:///d:/AnnaDome/src/components/guide-view/GuideContainer.tsx) 與 [singleFileCompiler.ts](file:///d:/AnnaDome/src/services/singleFileCompiler.ts)（檢視模式）同步隱藏所有未填欄位列與完全空白之項目卡片。
+     4. **系統正名「旅行手冊製作系統」、章節列無縫置頂與右下角懸浮操作列**（[HeaderBar.tsx](file:///d:/AnnaDome/src/components/studio/HeaderBar.tsx)、[SectionAnchorBar.tsx](file:///d:/AnnaDome/src/components/studio/SectionAnchorBar.tsx)、[App.tsx](file:///d:/AnnaDome/src/App.tsx)）：編輯頁大標題與瀏覽器 `<title>` 統一更名為「旅行手冊製作系統」；將「快速章節跳轉錨點列（含 `⇅ 展開/收合`）」整併進 `#sticky-top-header` 固定置頂；移除頂部右側「💾 儲存」與「👁️ 即時預覽」，集中整合為右下角懸浮按鈕組（`💾 儲存` ＋ `👁️ 即時預覽`）。
      3. **新增／上傳類動作按鈕統一（暖陶磚紅 `#c86d51`）**：將 `📁 上傳照片`、`+ 新增去程航班`、`+ 新增回程航班`、`+ 新增飯店`、`+ 新增天數`、`+ 新增景點時段`、`+ 新增購物項目`、`+ 新增優惠券`、`+ 新增票券 / 文件` 統一為 `bg-[#c86d51] hover:bg-[#b55e43] text-white`。
      4. 第二層子區塊（去程／回程航班與航段卡、飯店卡、每日行程 DayCard、景點 SpotCard、購物列、優惠券卡、票券卡）全面加入亮藍聚焦外框 (`focus-within:border-blue-500 ring-2`)，並大幅縮減即時預覽外框間距與內距。
 9. **Firebase Auth Google 登入（方案 B）、Google 會員免費跨裝置同步（瘦身版）與管理者「🛡️ 會員管理中心」**：

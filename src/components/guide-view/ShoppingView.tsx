@@ -15,12 +15,22 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ isEditable }) => {
   const updateShopping = useGuideStore((s) => s.updateShopping);
   const deleteShopping = useGuideStore((s) => s.deleteShopping);
 
+  const visibleShopping = isEditable
+    ? shopping
+    : shopping.filter((item) =>
+        Boolean((item.cat && item.cat.trim()) || (item.desc && item.desc.trim()))
+      );
+
+  if (!isEditable && visibleShopping.length === 0) {
+    return null;
+  }
+
   return (
     <div id="preview-sync-shopping" className="rounded-2xl transition-all duration-200">
       <DetailsAccordion
         accordionId="sync-shopping"
         accordionGroup="preview-section"
-        title={`必買伴手禮與採買清單 (${shopping.length})`}
+        title={`必買伴手禮與採買清單 (${visibleShopping.length})`}
         icon={<ShoppingBag className="w-5 h-5" />}
         defaultOpen={false}
         rightActions={
@@ -42,7 +52,7 @@ export const ShoppingView: React.FC<ShoppingViewProps> = ({ isEditable }) => {
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-200 bg-white">
-              {shopping.map((item) => (
+              {visibleShopping.map((item) => (
                 <tr key={item.id} className="hover:bg-stone-50/70 print-break-inside-avoid">
                   <td className="py-2 px-3 align-top font-semibold text-stone-800 border-r border-stone-200">
                     <SchemeCPlaceholder

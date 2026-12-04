@@ -34,6 +34,8 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
 }) => {
   const firebaseRoomId = useGuideStore((s) => s.firebaseRoomId);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
+  const guideTitle = useGuideStore((s) => s.guideTitle);
+  const startDate = useGuideStore((s) => s.startDate);
   const ownerId = useGuideStore((s) => s.ownerId);
   const ownerName = useGuideStore((s) => s.ownerName);
   const isCoEditing = useGuideStore((s) => s.isCoEditing);
@@ -47,6 +49,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
   const setSettingsModalOpen = useAuthStore((s) => s.setSettingsModalOpen);
 
   const [copiedToast, setCopiedToast] = useState(false);
+  const [copiedUrlOnlyToast, setCopiedUrlOnlyToast] = useState(false);
   const [showCollabList, setShowCollabList] = useState(false);
 
   const isGuest = currentUser?.role === 'guest';
@@ -70,27 +73,72 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
       ? collaborators
       : currentProjectMeta?.collaborators || [];
 
-  const handleCopyShareLink = async () => {
-    try {
-      await onPushNow();
-    } catch {}
+  const formatZhDate = (rawDate?: string): string => {
+    const clean = (rawDate || '').trim();
+    const match = clean.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (!match) return '';
+    return `${match[1]}年${match[2].padStart(2, '0')}月${match[3].padStart(2, '0')}日`;
+  };
 
+  const buildShareUrl = (): string => {
     const baseUrl = window.location.origin + window.location.pathname;
-    const shareUrl = `${baseUrl}?room=${encodeURIComponent(effectiveRoomId)}`;
+    return `${baseUrl}?room=${encodeURIComponent(effectiveRoomId)}`;
+  };
 
+  const buildShareInviteText = (shareUrl: string): string => {
+    const zhDate = formatZhDate(startDate || currentProjectMeta?.startDate);
+    const tripTitle =
+      (guideTitle || currentProjectMeta?.title || '').trim() || '這趟精彩旅程';
+    const openingLine = zhDate
+      ? `我們即將在 ${zhDate} 一起出發「${tripTitle}」！`
+      : `我們即將一起出發「${tripTitle}」！`;
+
+    return [
+      'HELLO!! 🧳✨',
+      openingLine,
+      '以下這份是我們的專屬旅遊手冊，點連結就能查看最新行程，也能一起共同編輯：',
+      '',
+      `👉 ${shareUrl}`,
+      '💡 開啟後可選「訪客共編（輸入暱稱即可）」或「Google 登入（建議用 Chrome / Safari 開啟）」加入！',
+    ].join('\n');
+  };
+
+  const copyTextToClipboard = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(shareUrl);
+      await navigator.clipboard.writeText(text);
     } catch {
       const ta = document.createElement('textarea');
-      ta.value = shareUrl;
+      ta.value = text;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
     }
+  };
+
+  const handleCopyShareLink = async () => {
+    try {
+      await onPushNow();
+    } catch {}
+
+    const shareUrl = buildShareUrl();
+    const inviteText = buildShareInviteText(shareUrl);
+    await copyTextToClipboard(inviteText);
 
     setCopiedToast(true);
     setTimeout(() => setCopiedToast(false), 3000);
+  };
+
+  const handleCopyPureUrl = async () => {
+    try {
+      await onPushNow();
+    } catch {}
+
+    const shareUrl = buildShareUrl();
+    await copyTextToClipboard(shareUrl);
+
+    setCopiedUrlOnlyToast(true);
+    setTimeout(() => setCopiedUrlOnlyToast(false), 2500);
   };
 
   const isHighlighted = Boolean(isActive || isOpen);
@@ -169,7 +217,7 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
             }`}
           >
             <span>
-              {copiedToast ? '✅ 已複製共編連結！' : '🔗 複製共編連結'}
+              {copiedToast ? '✅ 已複製邀請訊息！' : '🔗 複製共編連結'}
             </span>
           </button>
 
@@ -303,7 +351,18 @@ export const CloudConfigSection: React.FC<CloudConfigSectionProps> = ({
         <span className="text-slate-600 font-medium">
           🟢 共編狀態：{syncMessage} {lastSyncedAt && `(${lastSyncedAt})`}
         </span>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleCopyPureUrl}
+            className={`px-2.5 py-1 rounded font-semibold cursor-pointer transition-colors ${
+              copiedUrlOnlyToast
+                ? 'bg-[#c86d51] text-white'
+                : 'bg-[#475569] hover:bg-[#334155] text-white'
+            }`}
+          >
+            {copiedUrlOnlyToast ? '✅ 已複製純網址！' : '📋 僅複製純網址'}
+          </button>
           <button
             type="button"
             onClick={onSyncNow}

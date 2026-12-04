@@ -93,8 +93,8 @@ export const SectionAnchorBar: React.FC<SectionAnchorBarProps> = ({
       const el = document.getElementById(item.id);
       if (el) {
         const headerEl = document.getElementById('sticky-top-header');
-        const headerH = headerEl ? headerEl.getBoundingClientRect().height : 92;
-        const targetY = el.getBoundingClientRect().top + window.scrollY - headerH - 52;
+        const headerH = headerEl ? headerEl.getBoundingClientRect().height : 136;
+        const targetY = el.getBoundingClientRect().top + window.scrollY - headerH - 8;
         window.scrollTo({
           top: Math.max(0, targetY),
           behavior: 'smooth',
@@ -121,8 +121,8 @@ export const SectionAnchorBar: React.FC<SectionAnchorBarProps> = ({
   };
 
   return (
-    <div className="sticky top-[88px] z-30 py-1.5 mb-2">
-      <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-sm flex items-center gap-1">
+    <div className="pt-1 pb-1.5">
+      <div className="bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-xl p-1 shadow-xs flex items-center gap-1">
         {/* 可橫向滑動區域 ＋ 左右質感羽化漸層與微箭頭按鈕 */}
         <div className="relative flex-1 min-w-0">
           {canScrollLeft && (

@@ -64,12 +64,16 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
                 variant="day"
                 defaultOpen={false}
                 title={
-                  <SchemeCPlaceholder
-                    value={day.title}
-                    placeholder={`Day ${dayIndex + 1}｜當日行程主題`}
-                    isEditable={isEditable}
-                    onValueChange={(val) => updateDayTitle(day.id, val)}
-                  />
+                  isEditable ? (
+                    <SchemeCPlaceholder
+                      value={day.title}
+                      placeholder={`Day ${dayIndex + 1}｜當日行程主題`}
+                      isEditable={isEditable}
+                      onValueChange={(val) => updateDayTitle(day.id, val)}
+                    />
+                  ) : (
+                    <span>{(day.title || '').trim() || `Day ${dayIndex + 1}`}</span>
+                  )
                 }
                 rightActions={
                   isEditable ? (
@@ -95,11 +99,26 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
                 }
               >
                 <div className="space-y-2">
-                  {day.spots.map((spot, spotIndex) => {
+                  {(isEditable
+                    ? day.spots
+                    : day.spots.filter((s) =>
+                        Boolean(
+                          (s.time && s.time.trim()) ||
+                            (s.spot && s.spot.trim()) ||
+                            (s.trans && s.trans.trim()) ||
+                            (s.note && s.note.trim()) ||
+                            (s.routeUrl && s.routeUrl.trim())
+                        )
+                      )
+                  ).map((spot, spotIndex) => {
                     const spotSearchUrl = spot.enableMapLink
                       ? buildGoogleMapsSearchUrl(spot.spot)
                       : '';
-                    const prevSpotName = spotIndex > 0 ? day.spots[spotIndex - 1].spot : '';
+                    const prevSpotName = spotIndex > 0 ? day.spots[spotIndex - 1]?.spot || '' : '';
+                    const hasTime = Boolean(spot.time && spot.time.trim());
+                    const hasSpotName = Boolean(spot.spot && spot.spot.trim());
+                    const hasTrans = Boolean(spot.trans && spot.trans.trim());
+                    const hasNote = Boolean(spot.note && spot.note.trim());
 
                     return (
                       <div
@@ -109,27 +128,31 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900">
-                              <SchemeCPlaceholder
-                                value={spot.time}
-                                placeholder="例：14:00 - 16:00"
-                                isEditable={isEditable}
-                                onValueChange={(val) =>
-                                  updateSpot(dayIndex, spot.id, { time: val })
-                                }
-                              />
-                            </span>
+                            {(hasTime || isEditable) && (
+                              <span className="text-xs font-bold px-2.5 py-0.5 rounded-md bg-amber-100 text-amber-900">
+                                <SchemeCPlaceholder
+                                  value={spot.time}
+                                  placeholder="例：14:00 - 16:00"
+                                  isEditable={isEditable}
+                                  onValueChange={(val) =>
+                                    updateSpot(dayIndex, spot.id, { time: val })
+                                  }
+                                />
+                              </span>
+                            )}
 
-                            <h5 className="font-bold text-stone-900 text-sm sm:text-base">
-                              <SchemeCPlaceholder
-                                value={spot.spot}
-                                placeholder="例：淺草寺 雷門"
-                                isEditable={isEditable}
-                                onValueChange={(val) =>
-                                  updateSpot(dayIndex, spot.id, { spot: val })
-                                }
-                              />
-                            </h5>
+                            {(hasSpotName || isEditable) && (
+                              <h5 className="font-bold text-stone-900 text-sm sm:text-base">
+                                <SchemeCPlaceholder
+                                  value={spot.spot}
+                                  placeholder="例：淺草寺 雷門"
+                                  isEditable={isEditable}
+                                  onValueChange={(val) =>
+                                    updateSpot(dayIndex, spot.id, { spot: val })
+                                  }
+                                />
+                              </h5>
+                            )}
                           </div>
 
                           {/* 地圖按鈕與編輯模式控制項 */}
@@ -220,34 +243,40 @@ export const ItineraryView: React.FC<ItineraryViewProps> = ({ isEditable }) => {
                           </div>
                         </div>
 
-                        <div className="space-y-1.5 text-xs sm:text-sm text-stone-600 mt-2">
-                          <div className="flex items-start gap-1.5">
-                            <Train className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-1" />
-                            <span className="font-semibold text-stone-700 shrink-0">交通：</span>
-                            <SchemeCPlaceholder
-                              value={spot.trans}
-                              placeholder="例：搭乘銀座線至淺草站步行 3 分鐘"
-                              isEditable={isEditable}
-                              onValueChange={(val) =>
-                                updateSpot(dayIndex, spot.id, { trans: val })
-                              }
-                            />
-                          </div>
+                        {(isEditable || hasTrans || hasNote) && (
+                          <div className="space-y-1.5 text-xs sm:text-sm text-stone-600 mt-2">
+                            {(isEditable || hasTrans) && (
+                              <div className="flex items-start gap-1.5">
+                                <Train className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-1" />
+                                <span className="font-semibold text-stone-700 shrink-0">交通：</span>
+                                <SchemeCPlaceholder
+                                  value={spot.trans}
+                                  placeholder="例：搭乘銀座線至淺草站步行 3 分鐘"
+                                  isEditable={isEditable}
+                                  onValueChange={(val) =>
+                                    updateSpot(dayIndex, spot.id, { trans: val })
+                                  }
+                                />
+                              </div>
+                            )}
 
-                          <div className="flex items-start gap-1.5">
-                            <StickyNote className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-1" />
-                            <span className="font-semibold text-stone-700 shrink-0">備註：</span>
-                            <SchemeCPlaceholder
-                              value={spot.note}
-                              placeholder="例：必拍雷門大燈籠、品嚐仲見世通人形燒"
-                              isEditable={isEditable}
-                              multiline
-                              onValueChange={(val) =>
-                                updateSpot(dayIndex, spot.id, { note: val })
-                              }
-                            />
+                            {(isEditable || hasNote) && (
+                              <div className="flex items-start gap-1.5">
+                                <StickyNote className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-1" />
+                                <span className="font-semibold text-stone-700 shrink-0">備註：</span>
+                                <SchemeCPlaceholder
+                                  value={spot.note}
+                                  placeholder="例：必拍雷門大燈籠、品嚐仲見世通人形燒"
+                                  isEditable={isEditable}
+                                  multiline
+                                  onValueChange={(val) =>
+                                    updateSpot(dayIndex, spot.id, { note: val })
+                                  }
+                                />
+                              </div>
+                            )}
                           </div>
-                        </div>
+                        )}
                       </div>
                     );
                   })}

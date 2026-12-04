@@ -44,6 +44,11 @@ export const SchemeCPlaceholder: React.FC<SchemeCPlaceholderProps> = ({
     }
   }, [displayContent, multiline]);
 
+  // 唯讀預覽模式下，未填寫資料時完全隱藏所有 (例：...) 範例提示
+  if (!isEditable && isDefault) {
+    return null;
+  }
+
   const handleFocus = () => {
     if (!isEditable || !spanRef.current) return;
     const currentText = (

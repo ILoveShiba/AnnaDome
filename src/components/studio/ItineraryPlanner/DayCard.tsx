@@ -35,20 +35,43 @@ export const DayCard: React.FC<DayCardProps> = ({
 
   const [isDayDraggable, setIsDayDraggable] = useState(false);
   const [dragSpotIdx, setDragSpotIdx] = useState<number | null>(null);
-  // 同一天內的景點支援手風琴互斥展開（點開景點 #2 時自動收合景點 #1、#3）
-  const [expandedSpotIds, setExpandedSpotIds] = useState<Record<string, boolean>>({});
+  // 點開該天時預設全部展開景點，且點選／編輯任一景點時不收合其他景點（各景點獨立開關）
+  const [expandedSpotIds, setExpandedSpotIds] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    if (isDayOpen) {
+      day.spots.forEach((s) => {
+        init[s.id] = true;
+      });
+    }
+    return init;
+  });
+  const prevDayOpenRef = useRef<boolean>(isDayOpen);
   const prevSpotIdsRef = useRef<Set<string>>(new Set(day.spots.map((s) => s.id)));
   const pendingExpandNewestRef = useRef<boolean>(false);
+
+  // 每當點開這一天（由收合轉展開）時，預設將該天所有景點全部展開
+  useEffect(() => {
+    if (isDayOpen && !prevDayOpenRef.current) {
+      const allOpen: Record<string, boolean> = {};
+      day.spots.forEach((s) => {
+        allOpen[s.id] = true;
+      });
+      setExpandedSpotIds(allOpen);
+    }
+    prevDayOpenRef.current = isDayOpen;
+  }, [isDayOpen, day.spots]);
 
   useEffect(() => {
     if (pendingExpandNewestRef.current) {
       const newlyAdded = day.spots.filter((s) => !prevSpotIdsRef.current.has(s.id));
       if (newlyAdded.length > 0) {
-        const next: Record<string, boolean> = {};
-        newlyAdded.forEach((s) => {
-          next[s.id] = true;
+        setExpandedSpotIds((prev) => {
+          const next = { ...prev };
+          newlyAdded.forEach((s) => {
+            next[s.id] = true;
+          });
+          return next;
         });
-        setExpandedSpotIds(next);
       }
       pendingExpandNewestRef.current = false;
     }
@@ -196,9 +219,10 @@ export const DayCard: React.FC<DayCardProps> = ({
                 previousSpotName={spotIndex > 0 ? day.spots[spotIndex - 1].spot : ''}
                 isOpen={Boolean(expandedSpotIds[spot.id])}
                 onToggleOpen={() =>
-                  setExpandedSpotIds((prev) =>
-                    prev[spot.id] ? {} : { [spot.id]: true }
-                  )
+                  setExpandedSpotIds((prev) => ({
+                    ...prev,
+                    [spot.id]: !prev[spot.id],
+                  }))
                 }
                 onMove={(direction) => moveSpot(dayIndex, spotIndex, direction)}
                 onUpdate={(partial) => updateSpot(dayIndex, spot.id, partial)}

@@ -25,6 +25,25 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
   const updateDoc = useGuideStore((s) => s.updateDoc);
   const updateField = useGuideStore((s) => s.updateField);
 
+  const visibleCoupons = isEditable
+    ? coupons
+    : coupons.filter((c) =>
+        Boolean(
+          (c.title && c.title.trim()) ||
+            (c.desc && c.desc.trim()) ||
+            (c.url && c.url.trim())
+        )
+      );
+  const visibleDocs = isEditable
+    ? docs
+    : docs.filter((doc) =>
+        Boolean(
+          (doc.title && doc.title.trim()) ||
+            (doc.note && doc.note.trim()) ||
+            (doc.linkUrl && doc.linkUrl.trim())
+        )
+      );
+
   return (
     <div
       id={isModalView ? 'guide-modal-preview-container' : 'guide-preview-container'}
@@ -45,18 +64,18 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
       <ItineraryView isEditable={isEditable} />
       <ShoppingView isEditable={isEditable} />
 
-      {/* 優惠券與憑證檔案折疊區塊（雙欄同步預設展開） */}
-      {(coupons.length > 0 || docs.length > 0 || isEditable) && (
+      {/* 優惠券與憑證檔案折疊區塊（僅在有資料或編輯模式顯示） */}
+      {(visibleCoupons.length > 0 || visibleDocs.length > 0 || isEditable) && (
         <div id="preview-sync-extras" className="rounded-2xl transition-all duration-200">
           <DetailsAccordion
             accordionId="sync-extras"
             accordionGroup="preview-section"
-            title={`優惠券與重要憑證 (${coupons.length + docs.length})`}
+            title={`優惠券與重要憑證 (${visibleCoupons.length + visibleDocs.length})`}
             icon={<Ticket className="w-5 h-5" />}
             defaultOpen={false}
           >
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {coupons.map((c) => (
+              {visibleCoupons.map((c) => (
                 <div
                   key={c.id}
                   className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 print-break-inside-avoid"
@@ -77,27 +96,31 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
                       </a>
                     )}
                   </div>
-                  <div className="font-bold text-stone-800 text-sm mb-1">
-                    <SchemeCPlaceholder
-                      value={c.title}
-                      placeholder="例：唐吉訶德 免稅 10% + 7% 折價券"
-                      isEditable={isEditable}
-                      onValueChange={(val) => updateCoupon(c.id, { title: val })}
-                    />
-                  </div>
-                  <div className="text-xs text-stone-600">
-                    <SchemeCPlaceholder
-                      value={c.desc}
-                      placeholder="例：結帳時出示手機條碼畫面"
-                      isEditable={isEditable}
-                      multiline
-                      onValueChange={(val) => updateCoupon(c.id, { desc: val })}
-                    />
-                  </div>
+                  {(c.title?.trim() || isEditable) && (
+                    <div className="font-bold text-stone-800 text-sm mb-1">
+                      <SchemeCPlaceholder
+                        value={c.title}
+                        placeholder="例：唐吉訶德 免稅 10% + 7% 折價券"
+                        isEditable={isEditable}
+                        onValueChange={(val) => updateCoupon(c.id, { title: val })}
+                      />
+                    </div>
+                  )}
+                  {(c.desc?.trim() || isEditable) && (
+                    <div className="text-xs text-stone-600">
+                      <SchemeCPlaceholder
+                        value={c.desc}
+                        placeholder="例：結帳時出示手機條碼畫面"
+                        isEditable={isEditable}
+                        multiline
+                        onValueChange={(val) => updateCoupon(c.id, { desc: val })}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
 
-              {docs.map((doc) => (
+              {visibleDocs.map((doc) => (
                 <div
                   key={doc.id}
                   className="bg-stone-50 border border-stone-200 rounded-lg p-2.5 print-break-inside-avoid"
@@ -119,22 +142,26 @@ export const GuideContainer: React.FC<GuideContainerProps> = ({
                       </a>
                     )}
                   </div>
-                  <div className="font-bold text-stone-800 text-sm mb-1">
-                    <SchemeCPlaceholder
-                      value={doc.title}
-                      placeholder="例：Visit Japan Web 入境 QR Code"
-                      isEditable={isEditable}
-                      onValueChange={(val) => updateDoc(doc.id, { title: val })}
-                    />
-                  </div>
-                  <div className="text-xs text-stone-600">
-                    <SchemeCPlaceholder
-                      value={doc.note}
-                      placeholder="例：已截圖保存於手機相簿"
-                      isEditable={isEditable}
-                      onValueChange={(val) => updateDoc(doc.id, { note: val })}
-                    />
-                  </div>
+                  {(doc.title?.trim() || isEditable) && (
+                    <div className="font-bold text-stone-800 text-sm mb-1">
+                      <SchemeCPlaceholder
+                        value={doc.title}
+                        placeholder="例：Visit Japan Web 入境 QR Code"
+                        isEditable={isEditable}
+                        onValueChange={(val) => updateDoc(doc.id, { title: val })}
+                      />
+                    </div>
+                  )}
+                  {(doc.note?.trim() || isEditable) && (
+                    <div className="text-xs text-stone-600">
+                      <SchemeCPlaceholder
+                        value={doc.note}
+                        placeholder="例：已截圖保存於手機相簿"
+                        isEditable={isEditable}
+                        onValueChange={(val) => updateDoc(doc.id, { note: val })}
+                      />
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

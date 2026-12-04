@@ -8,6 +8,10 @@ function escapeHtml(str: string): string {
     .replace(/"/g, '&quot;');
 }
 
+function hasText(val?: string | null): boolean {
+  return Boolean(val && String(val).trim() !== '');
+}
+
 function renderStaticSpan(
   path: string,
   value: string | undefined,
@@ -16,10 +20,11 @@ function renderStaticSpan(
 ): string {
   const rawVal = value ? String(value) : '';
   const isDef = !rawVal || rawVal.trim() === '';
-  const disp = isDef ? `(${placeholder})` : rawVal;
-  return `<span class="scheme-c ${isDef ? 'is-placeholder ' : ''}${extraClass}" contenteditable="false" data-path="${path}" data-placeholder="${escapeHtml(
+  // 靜態檢視模式（初始非編輯狀態）：未填寫時隱藏所有範例提示文字
+  if (isDef) return '';
+  return `<span class="scheme-c ${extraClass}" contenteditable="false" data-path="${path}" data-placeholder="${escapeHtml(
     placeholder
-  )}" onfocus="onSchemeCFocus(this)" onblur="onSchemeCBlur(this)">${escapeHtml(disp)}</span>`;
+  )}" onfocus="onSchemeCFocus(this)" onblur="onSchemeCBlur(this)">${escapeHtml(rawVal)}</span>`;
 }
 
 function buildStaticBodyHtml(STATE: TravelGuideData): string {
@@ -32,24 +37,30 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
   )}'); background-size: cover; background-position: center;"`;
   html += `<header class="hero print-break-inside-avoid"${heroBgStyle}>`;
   html += '<div class="hero-badge">✈️ TRAVEL HANDBOOK · OFFLINE READY</div>';
-  html +=
-    '<h1>' +
-    renderStaticSpan('guideTitle', STATE.guideTitle, '大標題：例 2026 東京深秋之旅') +
-    '</h1>';
-  html +=
-    '<div class="hero-sub">' +
-    renderStaticSpan('guideSubtitle', STATE.guideSubtitle, '副標題：例 5天4夜自由行手冊') +
-    '</div>';
-  if (STATE.companions && STATE.companions.trim()) {
+  if (hasText(STATE.guideTitle)) {
+    html +=
+      '<h1>' +
+      renderStaticSpan('guideTitle', STATE.guideTitle, '大標題：例 2026 東京深秋之旅') +
+      '</h1>';
+  }
+  if (hasText(STATE.guideSubtitle)) {
+    html +=
+      '<div class="hero-sub">' +
+      renderStaticSpan('guideSubtitle', STATE.guideSubtitle, '副標題：例 5天4夜自由行手冊') +
+      '</div>';
+  }
+  if (hasText(STATE.companions)) {
     html +=
       '<div style="font-size:14px;color:#fef3c7;margin-bottom:12px;">👥 旅行夥伴：' +
       renderStaticSpan('companions', STATE.companions, '同行夥伴名單') +
       '</div>';
   }
-  html +=
-    '<div class="hero-summary">' +
-    renderStaticSpan('guideSummary', STATE.guideSummary, '行程重點摘要說明') +
-    '</div>';
+  if (hasText(STATE.guideSummary)) {
+    html +=
+      '<div class="hero-summary">' +
+      renderStaticSpan('guideSummary', STATE.guideSummary, '行程重點摘要說明') +
+      '</div>';
+  }
   html += '</header>';
 
   // Flights
@@ -75,123 +86,197 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
           },
         ];
 
-  html +=
-    '<details open class="section-card" id="sec-flight"><summary><span>🛫 1. 航班資訊 (Flights)</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
-  flightsList.forEach((fl, fIdx) => {
-    const basePath = `flights.${fIdx}`;
+  const visibleFlights = flightsList
+    .map((fl, fIdx) => ({ fl, fIdx }))
+    .filter(({ fl }) => hasText(fl.flightNo) || hasText(fl.time) || hasText(fl.dep) || hasText(fl.arr));
+
+  if (visibleFlights.length > 0) {
     html +=
-      '<div class="subcard"><div><span class="badge">' +
-      renderStaticSpan(basePath + '.type', fl.type, '航段') +
-      '</span>';
-    html +=
-      '<strong>' +
-      renderStaticSpan(basePath + '.flightNo', fl.flightNo, '班機代碼') +
-      '</strong></div>';
-    html +=
-      '<div style="margin-top:6px;font-size:14px;">🕒 時間：' +
-      renderStaticSpan(basePath + '.time', fl.time, 'YYYY/MM/DD HH:mm') +
-      '</div>';
-    html +=
-      '<div style="font-size:14px;">🛫 出發：' +
-      renderStaticSpan(basePath + '.dep', fl.dep, '出發機場') +
-      ' → 🛬 抵達：' +
-      renderStaticSpan(basePath + '.arr', fl.arr, '抵達機場') +
-      '</div></div>';
-  });
-  html += '</div></details>';
+      `<details open class="section-card" id="sec-flight"><summary><span>🛫 1. 航班資訊 (Flights · ${visibleFlights.length} 段)</span><span class="chev">▾</span></summary><div class="section-body grid-2">`;
+    visibleFlights.forEach(({ fl, fIdx }) => {
+      const basePath = `flights.${fIdx}`;
+      const isReturn =
+        fl.direction === 'inbound' ||
+        (!fl.direction && ((fl.type || '').includes('回') || fIdx % 2 === 1));
+      const fallbackType = isReturn ? '回程航班' : '去程航班';
+      const depOk = hasText(fl.dep);
+      const arrOk = hasText(fl.arr);
+      html +=
+        '<div class="subcard"><div><span class="badge">' +
+        escapeHtml((fl.type || '').trim() || fallbackType) +
+        '</span>';
+      if (hasText(fl.flightNo)) {
+        html +=
+          '<strong>' +
+          renderStaticSpan(basePath + '.flightNo', fl.flightNo, '班機代碼') +
+          '</strong>';
+      }
+      html += '</div>';
+      if (hasText(fl.time)) {
+        html +=
+          '<div style="margin-top:8px;font-size:15px;font-weight:600;color:#292524;">🕒 時間：' +
+          renderStaticSpan(basePath + '.time', fl.time, 'YYYY/MM/DD HH:mm') +
+          '</div>';
+      }
+      if (depOk || arrOk) {
+        html += '<div style="font-size:15px;font-weight:600;color:#1c1917;margin-top:6px;">';
+        if (depOk) {
+          html += '🛫 ' + renderStaticSpan(basePath + '.dep', fl.dep, '出發機場');
+        }
+        if (depOk && arrOk) {
+          html += ' → ';
+        }
+        if (arrOk) {
+          html += '🛬 ' + renderStaticSpan(basePath + '.arr', fl.arr, '抵達機場');
+        }
+        html += '</div>';
+      }
+      html += '</div>';
+    });
+    html += '</div></details>';
+  }
 
   // Hotels
-  html +=
-    '<details open class="section-card" id="sec-hotels"><summary><span>🏨 2. 住宿飯店 (Hotels)</span><span class="chev">▾</span></summary><div class="section-body">';
-  (STATE.hotels || []).forEach((h, idx) => {
-    const mapUrl = h.name
-      ? 'https://www.google.com/maps/search/?api=1&query=' +
-        encodeURIComponent(h.name + ' ' + (h.address || ''))
-      : '#';
+  const visibleHotels = (STATE.hotels || [])
+    .map((h, idx) => ({ h, idx }))
+    .filter(
+      ({ h }) =>
+        hasText(h.name) ||
+        hasText(h.engName) ||
+        hasText(h.checkIn) ||
+        hasText(h.checkOut) ||
+        hasText(h.address) ||
+        hasText(h.trans)
+    );
+
+  if (visibleHotels.length > 0) {
     html +=
-      '<div class="subcard"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
-    html +=
-      '<div><strong>' +
-      renderStaticSpan('hotels.' + idx + '.name', h.name, '飯店名稱') +
-      '</strong>';
-    if (h.engName) {
+      '<details open class="section-card" id="sec-hotels"><summary><span>🏨 2. 住宿飯店 (Hotels)</span><span class="chev">▾</span></summary><div class="section-body">';
+    visibleHotels.forEach(({ h, idx }) => {
+      const mapUrl = hasText(h.name)
+        ? 'https://www.google.com/maps/search/?api=1&query=' +
+          encodeURIComponent(h.name + ' ' + (h.address || ''))
+        : '';
       html +=
-        ' <span style="font-size:12px;color:#78716c;">(' +
-        renderStaticSpan('hotels.' + idx + '.engName', h.engName, '英文名稱') +
-        ')</span>';
-    }
-    html += '</div>';
-    if (h.name)
-      html += '<a class="map-link" href="' + mapUrl + '" target="_blank">📍 Google Maps</a>';
-    html += '</div>';
-    html +=
-      '<div style="font-size:13px;color:#57534e;margin-top:4px;">📅 入住：' +
-      renderStaticSpan('hotels.' + idx + '.checkIn', h.checkIn, 'YYYY-MM-DD') +
-      ' ｜ 退房：' +
-      renderStaticSpan('hotels.' + idx + '.checkOut', h.checkOut, 'YYYY-MM-DD') +
-      '</div>';
-    html +=
-      '<div style="font-size:13px;margin-top:4px;">📍 地址：' +
-      renderStaticSpan('hotels.' + idx + '.address', h.address, '飯店地址') +
-      '</div>';
-    html +=
-      '<div style="font-size:13px;margin-top:4px;">🚇 交通：' +
-      renderStaticSpan('hotels.' + idx + '.trans', h.trans, '交通方式說明') +
-      '</div>';
-    html += '</div>';
-  });
-  html += '</div></details>';
+        '<div class="subcard"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
+      html += '<div>';
+      if (hasText(h.name)) {
+        html +=
+          '<strong>' +
+          renderStaticSpan('hotels.' + idx + '.name', h.name, '飯店名稱') +
+          '</strong>';
+      }
+      if (hasText(h.engName)) {
+        html +=
+          ' <span style="font-size:12px;color:#78716c;">(' +
+          renderStaticSpan('hotels.' + idx + '.engName', h.engName, '英文名稱') +
+          ')</span>';
+      }
+      html += '</div>';
+      if (mapUrl)
+        html += '<a class="map-link" href="' + mapUrl + '" target="_blank">📍 Google Maps</a>';
+      html += '</div>';
+      if (hasText(h.checkIn) || hasText(h.checkOut)) {
+        html += '<div style="font-size:13px;color:#57534e;margin-top:4px;">📅 ';
+        if (hasText(h.checkIn)) {
+          html += '入住：' + renderStaticSpan('hotels.' + idx + '.checkIn', h.checkIn, 'YYYY-MM-DD');
+        }
+        if (hasText(h.checkIn) && hasText(h.checkOut)) {
+          html += ' ｜ ';
+        }
+        if (hasText(h.checkOut)) {
+          html += '退房：' + renderStaticSpan('hotels.' + idx + '.checkOut', h.checkOut, 'YYYY-MM-DD');
+        }
+        html += '</div>';
+      }
+      if (hasText(h.address)) {
+        html +=
+          '<div style="font-size:13px;margin-top:4px;">📍 地址：' +
+          renderStaticSpan('hotels.' + idx + '.address', h.address, '飯店地址') +
+          '</div>';
+      }
+      if (hasText(h.trans)) {
+        html +=
+          '<div style="font-size:13px;margin-top:4px;">🚇 交通：' +
+          renderStaticSpan('hotels.' + idx + '.trans', h.trans, '交通方式說明') +
+          '</div>';
+      }
+      html += '</div>';
+    });
+    html += '</div></details>';
+  }
 
   // Days
   html +=
     '<details open class="section-card" id="sec-days"><summary><span>🗓️ 3. 每日行程 (Daily Itinerary)</span><span class="chev">▾</span></summary><div class="section-body">';
   (STATE.days || []).forEach((d, dIdx) => {
+    const dayTitleHtml = hasText(d.title)
+      ? renderStaticSpan('days.' + dIdx + '.title', d.title, '當日主題')
+      : escapeHtml(`Day ${dIdx + 1}`);
     html +=
       '<details open class="day-details" id="sec-day-' +
       dIdx +
       '"><summary><span>' +
-      renderStaticSpan('days.' + dIdx + '.title', d.title, '當日主題') +
+      dayTitleHtml +
       '</span><span class="chev">▾</span></summary><div class="section-body" style="padding:14px;">';
     (d.spots || []).forEach((s, sIdx) => {
+      if (
+        !hasText(s.time) &&
+        !hasText(s.spot) &&
+        !hasText(s.trans) &&
+        !hasText(s.note) &&
+        !hasText(s.routeUrl)
+      ) {
+        return;
+      }
       const spotMap =
-        s.enableMapLink && s.spot
+        s.enableMapLink && hasText(s.spot)
           ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.spot)
           : '';
       html +=
         '<div class="spot-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
-      html +=
-        '<div><span class="badge">' +
-        renderStaticSpan('days.' + dIdx + '.spots.' + sIdx + '.time', s.time, '09:00 - 11:00') +
-        '</span>';
-      html +=
-        '<strong>' +
-        renderStaticSpan('days.' + dIdx + '.spots.' + sIdx + '.spot', s.spot, '景點名稱') +
-        '</strong></div>';
-      html += '<div style="display:flex;gap:8px;align-items:center;">';
+      html += '<div>';
+      if (hasText(s.time)) {
+        html +=
+          '<span class="badge">' +
+          renderStaticSpan('days.' + dIdx + '.spots.' + sIdx + '.time', s.time, '09:00 - 11:00') +
+          '</span>';
+      }
+      if (hasText(s.spot)) {
+        html +=
+          '<strong>' +
+          renderStaticSpan('days.' + dIdx + '.spots.' + sIdx + '.spot', s.spot, '景點名稱') +
+          '</strong>';
+      }
+      html += '</div><div style="display:flex;gap:8px;align-items:center;">';
       if (spotMap)
         html += '<a class="map-link" href="' + spotMap + '" target="_blank">🗺️ 景點地圖</a>';
-      if (s.routeUrl)
+      if (hasText(s.routeUrl))
         html +=
           '<a class="map-link" href="' +
           escapeHtml(s.routeUrl) +
           '" target="_blank">🧭 導航路線</a>';
       html += '</div></div>';
-      html +=
-        '<div style="font-size:13px;margin-top:6px;">🚇 交通：' +
-        renderStaticSpan(
-          'days.' + dIdx + '.spots.' + sIdx + '.trans',
-          s.trans,
-          '交通與乘車資訊'
-        ) +
-        '</div>';
-      html +=
-        '<div style="font-size:13px;color:#57534e;margin-top:4px;">💡 備註：' +
-        renderStaticSpan(
-          'days.' + dIdx + '.spots.' + sIdx + '.note',
-          s.note,
-          '行程備註與提醒'
-        ) +
-        '</div>';
+      if (hasText(s.trans)) {
+        html +=
+          '<div style="font-size:13px;margin-top:6px;">🚇 交通：' +
+          renderStaticSpan(
+            'days.' + dIdx + '.spots.' + sIdx + '.trans',
+            s.trans,
+            '交通與乘車資訊'
+          ) +
+          '</div>';
+      }
+      if (hasText(s.note)) {
+        html +=
+          '<div style="font-size:13px;color:#57534e;margin-top:4px;">💡 備註：' +
+          renderStaticSpan(
+            'days.' + dIdx + '.spots.' + sIdx + '.note',
+            s.note,
+            '行程備註與提醒'
+          ) +
+          '</div>';
+      }
       html += '</div>';
     });
     html += '</div></details>';
@@ -199,50 +284,73 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
   html += '</div></details>';
 
   // Shopping
-  html +=
-    '<details open class="section-card" id="sec-shop"><summary><span>🛍️ 4. 必買伴手禮與採買清單 (Shopping)</span><span class="chev">▾</span></summary><div class="section-body">';
-  html +=
-    '<table class="shop-table"><thead><tr><th style="width:38%">採買品項 / 類別</th><th>建議購買地點與退稅提醒</th></tr></thead><tbody>';
-  (STATE.shopping || []).forEach((item, idx) => {
+  const visibleShopping = (STATE.shopping || [])
+    .map((item, idx) => ({ item, idx }))
+    .filter(({ item }) => hasText(item.cat) || hasText(item.desc));
+
+  if (visibleShopping.length > 0) {
     html +=
-      '<tr><td>' +
-      renderStaticSpan('shopping.' + idx + '.cat', item.cat, '品項名稱') +
-      '</td><td>' +
-      renderStaticSpan('shopping.' + idx + '.desc', item.desc, '購買地點與退稅說明') +
-      '</td></tr>';
-  });
-  html += '</tbody></table></div></details>';
+      '<details open class="section-card" id="sec-shop"><summary><span>🛍️ 4. 必買伴手禮與採買清單 (Shopping)</span><span class="chev">▾</span></summary><div class="section-body">';
+    html +=
+      '<table class="shop-table"><thead><tr><th style="width:38%">採買品項 / 類別</th><th>建議購買地點與退稅提醒</th></tr></thead><tbody>';
+    visibleShopping.forEach(({ item, idx }) => {
+      html +=
+        '<tr><td>' +
+        renderStaticSpan('shopping.' + idx + '.cat', item.cat, '品項名稱') +
+        '</td><td>' +
+        renderStaticSpan('shopping.' + idx + '.desc', item.desc, '購買地點與退稅說明') +
+        '</td></tr>';
+    });
+    html += '</tbody></table></div></details>';
+  }
 
   // Coupons & Docs
-  if ((STATE.coupons && STATE.coupons.length) || (STATE.docs && STATE.docs.length)) {
+  const visibleCoupons = (STATE.coupons || [])
+    .map((c, idx) => ({ c, idx }))
+    .filter(({ c }) => hasText(c.title) || hasText(c.desc) || hasText(c.url));
+  const visibleDocs = (STATE.docs || [])
+    .map((doc, idx) => ({ doc, idx }))
+    .filter(({ doc }) => hasText(doc.title) || hasText(doc.note) || hasText(doc.linkUrl));
+
+  if (visibleCoupons.length > 0 || visibleDocs.length > 0) {
     html +=
       '<details open class="section-card" id="sec-extras"><summary><span>🎟️ 5. 優惠券與重要憑證檔案 (Coupons & Docs)</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
-    (STATE.coupons || []).forEach((c, idx) => {
-      html +=
-        '<div class="subcard"><span class="badge">優惠券</span><strong>' +
-        renderStaticSpan('coupons.' + idx + '.title', c.title, '優惠券名稱') +
-        '</strong>';
-      html +=
-        '<div style="font-size:13px;margin-top:6px;white-space:pre-line;">' +
-        renderStaticSpan('coupons.' + idx + '.desc', c.desc, '使用限制說明') +
-        '</div>';
-      if (c.url)
+    visibleCoupons.forEach(({ c, idx }) => {
+      html += '<div class="subcard"><span class="badge">優惠券</span>';
+      if (hasText(c.title)) {
+        html +=
+          '<strong>' +
+          renderStaticSpan('coupons.' + idx + '.title', c.title, '優惠券名稱') +
+          '</strong>';
+      }
+      if (hasText(c.desc)) {
+        html +=
+          '<div style="font-size:13px;margin-top:6px;white-space:pre-line;">' +
+          renderStaticSpan('coupons.' + idx + '.desc', c.desc, '使用限制說明') +
+          '</div>';
+      }
+      if (hasText(c.url))
         html +=
           '<div style="margin-top:6px;"><a class="map-link" href="' +
           escapeHtml(c.url) +
           '" target="_blank">🔗 開啟優惠券條碼</a></div>';
       html += '</div>';
     });
-    (STATE.docs || []).forEach((doc, idx) => {
-      html +=
-        '<div class="subcard"><span class="badge">憑證文件</span><strong>' +
-        renderStaticSpan('docs.' + idx + '.title', doc.title, '憑證名稱') +
-        '</strong>';
-      html +=
-        '<div style="font-size:13px;margin-top:6px;">' +
-        renderStaticSpan('docs.' + idx + '.note', doc.note, '憑證備註') +
-        '</div>';
-      if (doc.linkUrl)
+    visibleDocs.forEach(({ doc, idx }) => {
+      html += '<div class="subcard"><span class="badge">憑證文件</span>';
+      if (hasText(doc.title)) {
+        html +=
+          '<strong>' +
+          renderStaticSpan('docs.' + idx + '.title', doc.title, '憑證名稱') +
+          '</strong>';
+      }
+      if (hasText(doc.note)) {
+        html +=
+          '<div style="font-size:13px;margin-top:6px;">' +
+          renderStaticSpan('docs.' + idx + '.note', doc.note, '憑證備註') +
+          '</div>';
+      }
+      if (hasText(doc.linkUrl))
         html +=
           '<div style="margin-top:6px;"><a class="map-link" href="' +
           escapeHtml(doc.linkUrl) +
@@ -253,7 +361,7 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
   }
 
   // 7. General Note
-  if (STATE.generalNote && STATE.generalNote.trim()) {
+  if (hasText(STATE.generalNote)) {
     html +=
       '<details open class="section-card" id="sec-notes"><summary><span>📝 6. 備註 (Notes)</span><span class="chev">▾</span></summary><div class="section-body">';
     html +=
@@ -426,9 +534,9 @@ export const compileToSingleHtml = (data: TravelGuideData): string => {
     }
     .badge {
       display: inline-block;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 9px;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 10px;
       border-radius: 6px;
       background: #fef3c7;
       color: #92400e;
@@ -527,9 +635,15 @@ export const compileToSingleHtml = (data: TravelGuideData): string => {
       return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    function hasVal(v) {
+      return Boolean(v && String(v).trim() !== '');
+    }
+
     function renderSpan(path, value, placeholder, extraClass) {
       extraClass = extraClass || '';
       const isDef = !value || String(value).trim() === '';
+      // 檢視模式下未填寫時完全隱藏範例提示；開啟「行內編輯」時才顯示可點擊提示
+      if (!isEditMode && isDef) return '';
       const disp = isDef ? '(' + placeholder + ')' : value;
       return '<span class="scheme-c ' + (isDef ? 'is-placeholder ' : '') + extraClass + '" ' +
         'contenteditable="' + (isEditMode ? 'true' : 'false') + '" ' +
@@ -581,63 +695,137 @@ export const compileToSingleHtml = (data: TravelGuideData): string => {
       const heroBgStyle = ' style="background-image: linear-gradient(90deg, rgba(2,6,23,0.86) 0%, rgba(15,23,42,0.68) 55%, rgba(15,23,42,0.38) 100%), url(\\'' + esc(heroCover) + '\\'); background-size: cover; background-position: center;"';
       html += '<header class="hero print-break-inside-avoid"' + heroBgStyle + '>';
       html += '<div class="hero-badge">✈️ TRAVEL HANDBOOK · OFFLINE READY</div>';
-      html += '<h1>' + renderSpan('guideTitle', STATE.guideTitle, '大標題：例 2026 東京深秋之旅') + '</h1>';
-      html += '<div class="hero-sub">' + renderSpan('guideSubtitle', STATE.guideSubtitle, '副標題：例 5天4夜自由行手冊') + '</div>';
-      if ((STATE.companions && STATE.companions.trim()) || isEditMode) {
+      if (hasVal(STATE.guideTitle) || isEditMode) {
+        html += '<h1>' + renderSpan('guideTitle', STATE.guideTitle, '大標題：例 2026 東京深秋之旅') + '</h1>';
+      }
+      if (hasVal(STATE.guideSubtitle) || isEditMode) {
+        html += '<div class="hero-sub">' + renderSpan('guideSubtitle', STATE.guideSubtitle, '副標題：例 5天4夜自由行手冊') + '</div>';
+      }
+      if (hasVal(STATE.companions) || isEditMode) {
         html += '<div style="font-size:14px;color:#fef3c7;margin-bottom:12px;">👥 旅行夥伴：' + renderSpan('companions', STATE.companions || '', '同行夥伴名單') + '</div>';
       }
-      html += '<div class="hero-summary">' + renderSpan('guideSummary', STATE.guideSummary, '行程重點摘要說明') + '</div>';
+      if (hasVal(STATE.guideSummary) || isEditMode) {
+        html += '<div class="hero-summary">' + renderSpan('guideSummary', STATE.guideSummary, '行程重點摘要說明') + '</div>';
+      }
       html += '</header>';
 
       // Flights
-      html += '<details open class="section-card" id="sec-flight"><summary><span>🛫 1. 航班資訊 (Flights)</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
       const flightsList = (STATE.flights && STATE.flights.length) ? STATE.flights : [
         { type: '去程航班', flightNo: STATE.flightInNo, time: STATE.flightInTime, dep: STATE.flightInDep, arr: STATE.flightInArr },
         { type: '回程航班', flightNo: STATE.flightOutNo, time: STATE.flightOutTime, dep: STATE.flightOutDep, arr: STATE.flightOutArr }
       ];
-      flightsList.forEach((fl, fIdx) => {
-        const basePath = 'flights.' + fIdx;
-        html += '<div class="subcard"><div><span class="badge">' + renderSpan(basePath + '.type', fl.type, '航段') + '</span>';
-        html += '<strong>' + renderSpan(basePath + '.flightNo', fl.flightNo, '班機代碼') + '</strong></div>';
-        html += '<div style="margin-top:6px;font-size:14px;">🕒 時間：' + renderSpan(basePath + '.time', fl.time, 'YYYY/MM/DD HH:mm') + '</div>';
-        html += '<div style="font-size:14px;">🛫 出發：' + renderSpan(basePath + '.dep', fl.dep, '出發機場') + ' → 🛬 抵達：' + renderSpan(basePath + '.arr', fl.arr, '抵達機場') + '</div></div>';
-      });
-      html += '</div></details>';
+      const visibleFlights = flightsList
+        .map((fl, fIdx) => ({ fl, fIdx }))
+        .filter(({ fl }) => isEditMode || hasVal(fl.flightNo) || hasVal(fl.time) || hasVal(fl.dep) || hasVal(fl.arr));
+
+      if (visibleFlights.length > 0 || isEditMode) {
+        html += '<details open class="section-card" id="sec-flight"><summary><span>🛫 1. 航班資訊 (Flights · ' + visibleFlights.length + ' 段)</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
+        visibleFlights.forEach(({ fl, fIdx }) => {
+          const basePath = 'flights.' + fIdx;
+          const isRet = fl.direction === 'inbound' || (!fl.direction && ((fl.type || '').indexOf('回') !== -1 || fIdx % 2 === 1));
+          const fallbackType = isRet ? '回程航班' : '去程航班';
+          const depOk = hasVal(fl.dep);
+          const arrOk = hasVal(fl.arr);
+          html += '<div class="subcard"><div><span class="badge">' + (isEditMode ? renderSpan(basePath + '.type', fl.type, fallbackType) : esc((fl.type || '').trim() || fallbackType)) + '</span>';
+          if (hasVal(fl.flightNo) || isEditMode) {
+            html += '<strong>' + renderSpan(basePath + '.flightNo', fl.flightNo, '班機代碼') + '</strong>';
+          }
+          html += '</div>';
+          if (hasVal(fl.time) || isEditMode) {
+            html += '<div style="margin-top:8px;font-size:15px;font-weight:600;color:#292524;">🕒 時間：' + renderSpan(basePath + '.time', fl.time, 'YYYY/MM/DD HH:mm') + '</div>';
+          }
+          if (isEditMode || depOk || arrOk) {
+            html += '<div style="font-size:15px;font-weight:600;color:#1c1917;margin-top:6px;">';
+            if (isEditMode || depOk) {
+              html += '🛫 ' + renderSpan(basePath + '.dep', fl.dep, '出發機場');
+            }
+            if (isEditMode || (depOk && arrOk)) {
+              html += ' → ';
+            }
+            if (isEditMode || arrOk) {
+              html += '🛬 ' + renderSpan(basePath + '.arr', fl.arr, '抵達機場');
+            }
+            html += '</div>';
+          }
+          html += '</div>';
+        });
+        html += '</div></details>';
+      }
 
       // Hotels
-      html += '<details open class="section-card" id="sec-hotels"><summary><span>🏨 2. 住宿飯店 (Hotels)</span><span class="chev">▾</span></summary><div class="section-body">';
-      (STATE.hotels || []).forEach((h, idx) => {
-        const mapUrl = h.name ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.name + ' ' + (h.address || '')) : '#';
-        html += '<div class="subcard"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
-        html += '<div><strong>' + renderSpan('hotels.' + idx + '.name', h.name, '飯店名稱') + '</strong>';
-        if (h.engName || isEditMode) {
-          html += ' <span style="font-size:12px;color:#78716c;">(' + renderSpan('hotels.' + idx + '.engName', h.engName || '', '英文名稱') + ')</span>';
-        }
-        html += '</div>';
-        if (h.name) html += '<a class="map-link" href="' + mapUrl + '" target="_blank">📍 Google Maps</a>';
-        html += '</div>';
-        html += '<div style="font-size:13px;color:#57534e;margin-top:4px;">📅 入住：' + renderSpan('hotels.' + idx + '.checkIn', h.checkIn, 'YYYY-MM-DD') + ' ｜ 退房：' + renderSpan('hotels.' + idx + '.checkOut', h.checkOut, 'YYYY-MM-DD') + '</div>';
-        html += '<div style="font-size:13px;margin-top:4px;">📍 地址：' + renderSpan('hotels.' + idx + '.address', h.address, '飯店地址') + '</div>';
-        html += '<div style="font-size:13px;margin-top:4px;">🚇 交通：' + renderSpan('hotels.' + idx + '.trans', h.trans, '交通方式說明') + '</div>';
-        html += '</div>';
-      });
-      html += '</div></details>';
+      const visibleHotels = (STATE.hotels || [])
+        .map((h, idx) => ({ h, idx }))
+        .filter(({ h }) => isEditMode || hasVal(h.name) || hasVal(h.engName) || hasVal(h.checkIn) || hasVal(h.checkOut) || hasVal(h.address) || hasVal(h.trans));
+
+      if (visibleHotels.length > 0 || isEditMode) {
+        html += '<details open class="section-card" id="sec-hotels"><summary><span>🏨 2. 住宿飯店 (Hotels)</span><span class="chev">▾</span></summary><div class="section-body">';
+        visibleHotels.forEach(({ h, idx }) => {
+          const mapUrl = hasVal(h.name) ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(h.name + ' ' + (h.address || '')) : '';
+          html += '<div class="subcard"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
+          html += '<div>';
+          if (hasVal(h.name) || isEditMode) {
+            html += '<strong>' + renderSpan('hotels.' + idx + '.name', h.name, '飯店名稱') + '</strong>';
+          }
+          if (hasVal(h.engName) || isEditMode) {
+            html += ' <span style="font-size:12px;color:#78716c;">(' + renderSpan('hotels.' + idx + '.engName', h.engName || '', '英文名稱') + ')</span>';
+          }
+          html += '</div>';
+          if (mapUrl) html += '<a class="map-link" href="' + mapUrl + '" target="_blank">📍 Google Maps</a>';
+          html += '</div>';
+          if (isEditMode || hasVal(h.checkIn) || hasVal(h.checkOut)) {
+            html += '<div style="font-size:13px;color:#57534e;margin-top:4px;">📅 ';
+            if (isEditMode || hasVal(h.checkIn)) {
+              html += '入住：' + renderSpan('hotels.' + idx + '.checkIn', h.checkIn, 'YYYY-MM-DD');
+            }
+            if (isEditMode || (hasVal(h.checkIn) && hasVal(h.checkOut))) {
+              html += ' ｜ ';
+            }
+            if (isEditMode || hasVal(h.checkOut)) {
+              html += '退房：' + renderSpan('hotels.' + idx + '.checkOut', h.checkOut, 'YYYY-MM-DD');
+            }
+            html += '</div>';
+          }
+          if (isEditMode || hasVal(h.address)) {
+            html += '<div style="font-size:13px;margin-top:4px;">📍 地址：' + renderSpan('hotels.' + idx + '.address', h.address, '飯店地址') + '</div>';
+          }
+          if (isEditMode || hasVal(h.trans)) {
+            html += '<div style="font-size:13px;margin-top:4px;">🚇 交通：' + renderSpan('hotels.' + idx + '.trans', h.trans, '交通方式說明') + '</div>';
+          }
+          html += '</div>';
+        });
+        html += '</div></details>';
+      }
 
       // Days
       html += '<details open class="section-card" id="sec-days"><summary><span>🗓️ 3. 每日行程 (Daily Itinerary)</span><span class="chev">▾</span></summary><div class="section-body">';
       (STATE.days || []).forEach((d, dIdx) => {
-        html += '<details open class="day-details" id="sec-day-' + dIdx + '"><summary><span>' + renderSpan('days.' + dIdx + '.title', d.title, '當日主題') + '</span><span class="chev">▾</span></summary><div class="section-body" style="padding:14px;">';
+        const dayHeading = isEditMode
+          ? renderSpan('days.' + dIdx + '.title', d.title, '當日主題')
+          : (hasVal(d.title) ? renderSpan('days.' + dIdx + '.title', d.title, '當日主題') : esc('Day ' + (dIdx + 1)));
+        html += '<details open class="day-details" id="sec-day-' + dIdx + '"><summary><span>' + dayHeading + '</span><span class="chev">▾</span></summary><div class="section-body" style="padding:14px;">';
         (d.spots || []).forEach((s, sIdx) => {
-          const spotMap = (s.enableMapLink && s.spot) ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.spot) : '';
+          if (!isEditMode && !hasVal(s.time) && !hasVal(s.spot) && !hasVal(s.trans) && !hasVal(s.note) && !hasVal(s.routeUrl)) {
+            return;
+          }
+          const spotMap = (s.enableMapLink && hasVal(s.spot)) ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(s.spot) : '';
           html += '<div class="spot-item"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">';
-          html += '<div><span class="badge">' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.time', s.time, '09:00 - 11:00') + '</span>';
-          html += '<strong>' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.spot', s.spot, '景點名稱') + '</strong></div>';
-          html += '<div style="display:flex;gap:8px;align-items:center;">';
+          html += '<div>';
+          if (isEditMode || hasVal(s.time)) {
+            html += '<span class="badge">' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.time', s.time, '09:00 - 11:00') + '</span>';
+          }
+          if (isEditMode || hasVal(s.spot)) {
+            html += '<strong>' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.spot', s.spot, '景點名稱') + '</strong>';
+          }
+          html += '</div><div style="display:flex;gap:8px;align-items:center;">';
           if (spotMap) html += '<a class="map-link" href="' + spotMap + '" target="_blank">🗺️ 景點地圖</a>';
-          if (s.routeUrl) html += '<a class="map-link" href="' + esc(s.routeUrl) + '" target="_blank">🧭 導航路線</a>';
+          if (hasVal(s.routeUrl)) html += '<a class="map-link" href="' + esc(s.routeUrl) + '" target="_blank">🧭 導航路線</a>';
           html += '</div></div>';
-          html += '<div style="font-size:13px;margin-top:6px;">🚇 交通：' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.trans', s.trans, '交通與乘車資訊') + '</div>';
-          html += '<div style="font-size:13px;color:#57534e;margin-top:4px;">💡 備註：' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.note', s.note, '行程備註與提醒') + '</div>';
+          if (isEditMode || hasVal(s.trans)) {
+            html += '<div style="font-size:13px;margin-top:6px;">🚇 交通：' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.trans', s.trans, '交通與乘車資訊') + '</div>';
+          }
+          if (isEditMode || hasVal(s.note)) {
+            html += '<div style="font-size:13px;color:#57534e;margin-top:4px;">💡 備註：' + renderSpan('days.' + dIdx + '.spots.' + sIdx + '.note', s.note, '行程備註與提醒') + '</div>';
+          }
           html += '</div>';
         });
         html += '</div></details>';
@@ -645,33 +833,56 @@ export const compileToSingleHtml = (data: TravelGuideData): string => {
       html += '</div></details>';
 
       // Shopping
-      html += '<details open class="section-card" id="sec-shop"><summary><span>🛍️ 4. 必買伴手禮與採買清單 (Shopping)</span><span class="chev">▾</span></summary><div class="section-body">';
-      html += '<table class="shop-table"><thead><tr><th style="width:38%">採買品項 / 類別</th><th>建議購買地點與退稅提醒</th></tr></thead><tbody>';
-      (STATE.shopping || []).forEach((item, idx) => {
-        html += '<tr><td>' + renderSpan('shopping.' + idx + '.cat', item.cat, '品項名稱') + '</td><td>' + renderSpan('shopping.' + idx + '.desc', item.desc, '購買地點與退稅說明') + '</td></tr>';
-      });
-      html += '</tbody></table></div></details>';
+      const visibleShopping = (STATE.shopping || [])
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => isEditMode || hasVal(item.cat) || hasVal(item.desc));
+
+      if (visibleShopping.length > 0 || isEditMode) {
+        html += '<details open class="section-card" id="sec-shop"><summary><span>🛍️ 4. 必買伴手禮與採買清單 (Shopping)</span><span class="chev">▾</span></summary><div class="section-body">';
+        html += '<table class="shop-table"><thead><tr><th style="width:38%">採買品項 / 類別</th><th>建議購買地點與退稅提醒</th></tr></thead><tbody>';
+        visibleShopping.forEach(({ item, idx }) => {
+          html += '<tr><td>' + renderSpan('shopping.' + idx + '.cat', item.cat, '品項名稱') + '</td><td>' + renderSpan('shopping.' + idx + '.desc', item.desc, '購買地點與退稅說明') + '</td></tr>';
+        });
+        html += '</tbody></table></div></details>';
+      }
 
       // Coupons & Docs
-      if ((STATE.coupons && STATE.coupons.length) || (STATE.docs && STATE.docs.length)) {
+      const visibleCoupons = (STATE.coupons || [])
+        .map((c, idx) => ({ c, idx }))
+        .filter(({ c }) => isEditMode || hasVal(c.title) || hasVal(c.desc) || hasVal(c.url));
+      const visibleDocs = (STATE.docs || [])
+        .map((doc, idx) => ({ doc, idx }))
+        .filter(({ doc }) => isEditMode || hasVal(doc.title) || hasVal(doc.note) || hasVal(doc.linkUrl));
+
+      if (visibleCoupons.length > 0 || visibleDocs.length > 0 || isEditMode) {
         html += '<details open class="section-card" id="sec-extras"><summary><span>🎟️ 5. 優惠券與重要憑證檔案 (Coupons & Docs)</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
-        (STATE.coupons || []).forEach((c, idx) => {
-          html += '<div class="subcard"><span class="badge">優惠券</span><strong>' + renderSpan('coupons.' + idx + '.title', c.title, '優惠券名稱') + '</strong>';
-          html += '<div style="font-size:13px;margin-top:6px;">' + renderSpan('coupons.' + idx + '.desc', c.desc, '使用限制說明') + '</div>';
-          if (c.url) html += '<div style="margin-top:6px;"><a class="map-link" href="' + esc(c.url) + '" target="_blank">🔗 開啟優惠券條碼</a></div>';
+        visibleCoupons.forEach(({ c, idx }) => {
+          html += '<div class="subcard"><span class="badge">優惠券</span>';
+          if (isEditMode || hasVal(c.title)) {
+            html += '<strong>' + renderSpan('coupons.' + idx + '.title', c.title, '優惠券名稱') + '</strong>';
+          }
+          if (isEditMode || hasVal(c.desc)) {
+            html += '<div style="font-size:13px;margin-top:6px;">' + renderSpan('coupons.' + idx + '.desc', c.desc, '使用限制說明') + '</div>';
+          }
+          if (hasVal(c.url)) html += '<div style="margin-top:6px;"><a class="map-link" href="' + esc(c.url) + '" target="_blank">🔗 開啟優惠券條碼</a></div>';
           html += '</div>';
         });
-        (STATE.docs || []).forEach((doc, idx) => {
-          html += '<div class="subcard"><span class="badge">憑證文件</span><strong>' + renderSpan('docs.' + idx + '.title', doc.title, '憑證名稱') + '</strong>';
-          html += '<div style="font-size:13px;margin-top:6px;">' + renderSpan('docs.' + idx + '.note', doc.note, '憑證備註') + '</div>';
-          if (doc.linkUrl) html += '<div style="margin-top:6px;"><a class="map-link" href="' + esc(doc.linkUrl) + '" target="_blank">📄 開啟雲端憑證</a></div>';
+        visibleDocs.forEach(({ doc, idx }) => {
+          html += '<div class="subcard"><span class="badge">憑證文件</span>';
+          if (isEditMode || hasVal(doc.title)) {
+            html += '<strong>' + renderSpan('docs.' + idx + '.title', doc.title, '憑證名稱') + '</strong>';
+          }
+          if (isEditMode || hasVal(doc.note)) {
+            html += '<div style="font-size:13px;margin-top:6px;">' + renderSpan('docs.' + idx + '.note', doc.note, '憑證備註') + '</div>';
+          }
+          if (hasVal(doc.linkUrl)) html += '<div style="margin-top:6px;"><a class="map-link" href="' + esc(doc.linkUrl) + '" target="_blank">📄 開啟雲端憑證</a></div>';
           html += '</div>';
         });
         html += '</div></details>';
       }
 
       // General Note
-      if ((STATE.generalNote && STATE.generalNote.trim()) || isEditMode) {
+      if (hasVal(STATE.generalNote) || isEditMode) {
         html += '<details open class="section-card" id="sec-notes"><summary><span>📝 6. 備註 (Notes)</span><span class="chev">▾</span></summary><div class="section-body">';
         html += '<div class="subcard" style="white-space:pre-line;font-size:14px;">' + renderSpan('generalNote', STATE.generalNote || '', '旅程備註與提醒事項') + '</div>';
         html += '</div></details>';
