@@ -172,7 +172,6 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
       'https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=600&q=80';
 
     const isSharedProject = Boolean(project.isSharedWithMe);
-    const isOwnerCoEditing = !isSharedProject && Boolean(project.isCoEditing);
 
     const isTravelingNow =
       !isCompleted &&
@@ -187,11 +186,7 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
         className={`bg-white border rounded-[14px] overflow-hidden shadow-sm hover:-translate-y-1 hover:shadow-md transition-all flex flex-col ${
           isDeleteMode
             ? 'border-rose-300 ring-2 ring-rose-200/80'
-            : isSharedProject
-              ? 'border-indigo-300 ring-1 ring-indigo-100'
-              : isOwnerCoEditing
-                ? 'border-emerald-300 ring-1 ring-emerald-100'
-                : 'border-slate-200'
+            : 'border-slate-200'
         }`}
       >
         <div
@@ -223,45 +218,17 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
             {isCompleted ? '已完結' : isTravelingNow ? '✈️ 旅行中' : '籌備中'}
           </span>
 
-          {/* 受邀共編者視角：於封面底部顯示紫色／藍色「👤 擁有者」提醒標籤 */}
+          {/* 受邀共編專案僅在封面左下角保留輕量「👤 擁有者」識別，卡片內不再顯示共編狀態框 */}
           {isSharedProject && (
-            <div className="absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-1.5">
-              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-indigo-600/95 text-white shadow-xs backdrop-blur-xs inline-flex items-center gap-1">
-                <span>👤 擁有者：{project.ownerName || '旅伴'}</span>
-              </span>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-purple-700/90 text-purple-100 shadow-xs">
-                🤝 受邀共編
+            <div className="absolute bottom-2 left-2.5">
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-slate-900/75 text-white shadow-xs backdrop-blur-xs inline-flex items-center gap-1">
+                <span>👤 {project.ownerName || '旅伴'}</span>
               </span>
             </div>
           )}
         </div>
 
         <div className="p-4 flex-1 flex flex-col">
-          {/* 共編房間主人端的大廳卡片：僅呈現精簡的【共編中】提醒小視窗（共編人清單統一收在編輯器內） */}
-          {isOwnerCoEditing && (
-            <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-emerald-800 inline-flex items-center gap-1">
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>【共編中】</span>
-              </span>
-              <span className="text-[11px] font-mono text-emerald-700 bg-emerald-100/80 px-1.5 py-0.5 rounded">
-                ID: {project.roomId || project.id}
-              </span>
-            </div>
-          )}
-
-          {/* 受邀共編者端的大廳卡片：呈現擁有者與共編房間資訊 */}
-          {isSharedProject && (
-            <div className="mb-2.5 px-2.5 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-indigo-900">
-                👤 擁有者：{project.ownerName || '旅伴'}
-              </span>
-              <span className="text-[11px] font-mono text-indigo-700 bg-indigo-100/80 px-1.5 py-0.5 rounded">
-                ID: {project.roomId || project.id}
-              </span>
-            </div>
-          )}
-
           <div className="text-[1.1rem] font-bold text-slate-900 mb-1.5 line-clamp-1">
             {project.title}
           </div>
