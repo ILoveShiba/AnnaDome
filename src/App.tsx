@@ -39,6 +39,7 @@ export const App: React.FC = () => {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
   const [fabSaveLabel, setFabSaveLabel] = useState<string>('');
   const [isSavingFab, setIsSavingFab] = useState<boolean>(false);
+  const [sampleArchivedNoticeOpen, setSampleArchivedNoticeOpen] = useState<boolean>(false);
   const [invitedRoomId, setInvitedRoomId] = useState<string | null>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -394,7 +395,10 @@ export const App: React.FC = () => {
                     const ok = await pushToCloud();
                     setFabSaveLabel(ok ? '✅ 已儲存同步' : '⚠️ 同步失敗');
                   } else {
-                    saveCurrentProjectToHub();
+                    const saveRes = saveCurrentProjectToHub({ archiveSamplesIfNeeded: true });
+                    if (saveRes.archivedSampleCount > 0) {
+                      setSampleArchivedNoticeOpen(true);
+                    }
                     if (coEditOn) {
                       const ok = await pushToCloud();
                       setFabSaveLabel(ok ? '✅ 已儲存同步' : '✅ 已存本機');
@@ -428,6 +432,38 @@ export const App: React.FC = () => {
               <span>👁️ 即時預覽</span>
             </button>
           </div>
+
+          {/* 第一次儲存自建旅程時：範例行程自動收置垃圾桶提醒視窗 */}
+          {sampleArchivedNoticeOpen && (
+            <div
+              className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 no-print"
+              onClick={() => setSampleArchivedNoticeOpen(false)}
+            >
+              <div
+                className="bg-white border border-slate-200 rounded-2xl max-w-sm w-full p-6 shadow-2xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center gap-2 text-base font-bold text-slate-900 mb-2">
+                  <span>🗑️ 範例行程已自動收納</span>
+                </div>
+                <p className="text-sm text-slate-700 leading-relaxed mb-2 font-semibold">
+                  範例行程將自動收置垃圾桶
+                </p>
+                <p className="text-xs text-slate-500 leading-relaxed mb-5">
+                  原內建的範例旅程已移至「🗑️ 刪除暫存區」（保留 10 天），期間內若需參考隨時可以一鍵還原。
+                </p>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setSampleArchivedNoticeOpen(false)}
+                    className="px-4 py-2 rounded-xl bg-[#475569] hover:bg-[#334155] text-white text-xs font-bold cursor-pointer shadow-xs"
+                  >
+                    我知道了
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

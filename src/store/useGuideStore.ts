@@ -31,6 +31,7 @@ import {
 export const HUB_STORAGE_KEY = 'travel_projects_list';
 export const GUIDE_PREFIX = 'guide_data_';
 export const TRASH_STORAGE_PREFIX = 'travel_projects_trash_';
+export const SAMPLE_AUTO_ARCHIVED_PREFIX = 'sample_auto_archived_';
 export const TRASH_RETENTION_DAYS = 10;
 export const TRASH_RETENTION_MS = TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
@@ -1231,7 +1232,9 @@ export interface GuideState extends TravelGuideData {
   joinSharedRoomProject: (roomId: string, asGuest?: boolean) => Promise<boolean>;
   createNewBlankTripAndEnter: () => void;
   returnToHub: () => void;
-  saveCurrentProjectToHub: () => void;
+  saveCurrentProjectToHub: (options?: {
+    archiveSamplesIfNeeded?: boolean;
+  }) => { archivedSampleCount: number };
   deleteProjectFromHub: (projectId: string) => void;
   deleteAllProjectsToTrash: () => number;
   restoreProjectFromTrash: (projectId: string) => void;
@@ -2253,14 +2256,97 @@ export const useGuideStore = create<GuideState>()((set, get) => {
       });
     },
 
-    saveCurrentProjectToHub: () => {
+    saveCurrentProjectToHub: (options) => {
       const syncResult = persistCurrentProject(undefined, true);
+      const nowIso = new Date().toISOString();
       if (syncResult) {
         set({
           ...syncResult,
-          buildTime: new Date().toISOString(),
+          buildTime: nowIso,
         });
       }
+
+      if (!options?.archiveSamplesIfNeeded) {
+        return { archivedSampleCount: 0 };
+      }
+
+      const user = useAuthStore.getState().currentUser;
+      const pid = get().currentProjectId;
+      if (!user || user.role === 'guest' || !pid || isSampleProjectId(pid)) {
+        return { archivedSampleCount: 0 };
+      }
+
+      const userId = user.userId;
+      const username = user.username || 'member';
+      const archivedFlagKey = `${SAMPLE_AUTO_ARCHIVED_PREFIX}${userId}`;
+      if (safeGetStorage(archivedFlagKey) === '1') {
+        return { archivedSampleCount: 0 };
+      }
+
+      const currentProjects = get().projects;
+      const currentMeta = currentProjects.find((p) => p.id === pid);
+      if (currentMeta?.isSharedWithMe) {
+        return { archivedSampleCount: 0 };
+      }
+
+      const sampleMetas = currentProjects.filter((p) => isSampleProjectId(p.id));
+      if (sampleMetas.length === 0) {
+        safeSetStorage(archivedFlagKey, '1');
+        return { archivedSampleCount: 0 };
+      }
+
+      const sampleFallbackMap: Record<string, TravelGuideData> = {
+        'tokyo-2026': DEFAULT_SAMPLE_DATA,
+        'sapporo-2026': SAPPORO_SAMPLE_DATA,
+        'hcmc-2026': HCMC_SAMPLE_DATA,
+      };
+
+      const deletedAt = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + TRASH_RETENTION_MS).toISOString();
+      const existingTrash = loadAndPurgeUserTrash(userId);
+      const existingTrashIds = new Set(existingTrash.map((t) => t.project.id));
+      const newTrashEntries: TrashProjectEntry[] = [];
+
+      sampleMetas.forEach((sampleMeta) => {
+        const gKey = getGuideKeyForUser(userId, sampleMeta.id);
+        const rawGuide = safeGetStorage(gKey);
+        let guideObj: TravelGuideData;
+        if (rawGuide) {
+          try {
+            guideObj = normalizeGuideData(JSON.parse(rawGuide), sampleMeta.id, userId);
+          } catch {
+            guideObj = sampleFallbackMap[sampleMeta.id] || createBlankGuideData(sampleMeta.id, userId);
+          }
+        } else {
+          guideObj = sampleFallbackMap[sampleMeta.id] || createBlankGuideData(sampleMeta.id, userId);
+        }
+
+        if (!existingTrashIds.has(sampleMeta.id)) {
+          newTrashEntries.push({
+            project: sampleMeta,
+            guideData: guideObj,
+            deletedAt,
+            expiresAt,
+          });
+        }
+        safeRemoveStorage(gKey);
+        moveProjectFileToLocalTrash(userId, username, sampleMeta, guideObj).catch(() => {});
+      });
+
+      const nextTrash = [...newTrashEntries, ...existingTrash];
+      safeSetStorage(getTrashKeyForUser(userId), JSON.stringify(nextTrash));
+
+      const nextProjects = currentProjects.filter((p) => !isSampleProjectId(p.id));
+      safeSetStorage(getHubKeyForUser(userId), JSON.stringify(nextProjects));
+      safeSetStorage(archivedFlagKey, '1');
+
+      set({
+        projects: nextProjects,
+        trashedProjects: nextTrash,
+      });
+
+      scheduleAutoPushHubToFirebase(userId, username, nextProjects, true);
+      return { archivedSampleCount: sampleMetas.length };
     },
 
     deleteProjectFromHub: (projectId) => {

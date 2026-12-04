@@ -41,7 +41,6 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
   const restoreProjectFromTrash = useGuideStore((s) => s.restoreProjectFromTrash);
   const permanentlyDeleteFromTrash = useGuideStore((s) => s.permanentlyDeleteFromTrash);
   const emptyTrash = useGuideStore((s) => s.emptyTrash);
-  const importProjectToHubFromJSON = useGuideStore((s) => s.importProjectToHubFromJSON);
   const updateProjectCover = useGuideStore((s) => s.updateProjectCover);
   const activeView = useGuideStore((s) => s.activeView);
   const autoPullHubFromCloudIfConfigured = useGuideStore(
@@ -102,7 +101,6 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
     };
   }, [currentUser?.userId, activeView]);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const today = useMemo(() => {
     const now = new Date();
     const yyyy = now.getFullYear();
@@ -147,24 +145,6 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
       ),
     [projects, today, sortField, sortOrder]
   );
-
-  const handleHubImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const parsed = JSON.parse(String(ev.target?.result));
-        const fallbackName = file.name.replace(/\.json$/i, '');
-        const importedTitle = importProjectToHubFromJSON(parsed, fallbackName);
-        alert(`🎉 已成功將「${importedTitle}」匯入您的個人專案大廳！`);
-      } catch {
-        alert('JSON 檔案格式錯誤，請確認是否為本產生器匯出的備份檔！');
-      }
-      e.target.value = '';
-    };
-    reader.readAsText(file);
-  };
 
   const renderCard = (project: ProjectMeta, isCompleted: boolean) => {
     const coverUrl =
@@ -453,21 +433,6 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
                 </option>
               </select>
             </div>
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".json"
-              className="hidden"
-              onChange={handleHubImport}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="bg-white text-slate-700 border-[1.5px] border-slate-300 hover:bg-slate-100 hover:border-slate-400 px-3.5 py-2 rounded-lg font-semibold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-all cursor-pointer"
-            >
-              <span>📤 匯入 JSON</span>
-            </button>
 
             {projects.length > 0 && (
               <button

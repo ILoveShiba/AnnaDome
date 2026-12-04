@@ -4,6 +4,18 @@
 
 ---
 
+## 📝 待釐清／待評估事項 (Open Questions & Backlog)
+
+- [ ] **系統推薦分享 LINE 文稿與站內「📣 分享系統」一鍵複製按鈕**
+  - **待決定項目**：
+    1. 是否於專案大廳頂部列（[ProjectHubView.tsx](file:///d:/AnnaDome/src/components/hub/ProjectHubView.tsx)）及左側選單底部（[LeftSidebar.tsx](file:///d:/AnnaDome/src/components/layout/LeftSidebar.tsx)）實作一鍵複製按鈕（一律輸出純淨首頁網址 `https://iloveshiba.github.io/AnnaDome/`，不含 `?room=` 共編代碼），或僅作為手動貼上文案使用。
+    2. 文稿定案選擇：
+       - **版本 A（親切實用版，對齊共編風格 C）**：活潑語氣介紹國內外雙模式、共編、PDF／離線網頁 ＋ Google 登入引導。
+       - **版本 B（功能亮點條列版）**：4 點 `✅` 條列核心賣點。
+       - **版本 C（極簡俐落版）**：3 行精簡版提升 LINE 點擊率。
+
+---
+
 ## ⏳ 一、 進行中與待開發項目 (In Progress & Upcoming Tasks)
 
 <details open>
@@ -136,6 +148,7 @@
                 - [x] **共編邀請文稿一鍵複製（風格 C ＋ 備用純網址按鈕）** ([CloudConfigSection.tsx](file:///d:/AnnaDome/src/components/studio/CloudConfigSection.tsx))：點擊「🔗 複製共編連結」自動推播並整段複製含出發日期（`YYYY年MM月DD日`，未填自動省略）、大標題、共編網址與訪客／Google 登入引導提示之邀請訊息；展開共編設定內另附「📋 僅複製純網址」按鈕備用
                 - [x] **「✈️ 國外旅遊 / 🚗 國內旅遊」雙模式切換（方案 A）** ([guide.ts](file:///d:/AnnaDome/src/types/guide.ts)、[useGuideStore.ts](file:///d:/AnnaDome/src/store/useGuideStore.ts)、[BasicInfoSection.tsx](file:///d:/AnnaDome/src/components/studio/BasicInfoSection.tsx)、[FlightSection.tsx](file:///d:/AnnaDome/src/components/studio/FlightSection.tsx)、[SectionAnchorBar.tsx](file:///d:/AnnaDome/src/components/studio/SectionAnchorBar.tsx)、[FlightView.tsx](file:///d:/AnnaDome/src/components/guide-view/FlightView.tsx)、[singleFileCompiler.ts](file:///d:/AnnaDome/src/services/singleFileCompiler.ts)、[ProjectHubView.tsx](file:///d:/AnnaDome/src/components/hub/ProjectHubView.tsx))：新增空白專案預設為「國外旅遊」，於「基本資訊」最上方可隨時無損切換為「國內旅遊」；切為國內旅遊時自動解鎖出發／結束日期日曆點選器（連動大廳天數、狀態與 `Day 1~N` 日期前綴），原「航班時間資訊」自動轉型為選填之「🚆 往返交通資訊」（去回程交通、交通方式／車次、出發地／目的地，自駕留白則預覽與下載網頁自動隱藏），並於大廳卡片顯示 `🚗 國內` / `✈️ 國外` 標籤
                 - [x] **共編「以最後儲存時間為準 (Last-Save-Wins)」同步修正 ＋ 共編訪客懸浮「💾 儲存」按鈕** ([useCloudSync.ts](file:///d:/AnnaDome/src/hooks/useCloudSync.ts)、[useGuideStore.ts](file:///d:/AnnaDome/src/store/useGuideStore.ts)、[App.tsx](file:///d:/AnnaDome/src/App.tsx))：修正選檔上傳封面後 `window.focus` 搶先拉回舊封面的競爭條件（加入待推播保護、時間戳取 `Math.max(lastPushed, buildTime)`、切專案重設時間戳、封面變更 200ms 速推）；大廳更換共編專案封面同步推播 `/shared_rooms/`；右下角懸浮「💾 儲存」按鈕同步開放給共編訪客（訪客點擊僅寫入當前共編房間，其餘訪客權限鎖定不變）
+                - [x] **首次儲存自建旅程自動將範例移入刪除暫存區（含提醒視窗）＋ 移除大廳無用之「📤 匯入 JSON」按鈕** ([useGuideStore.ts](file:///d:/AnnaDome/src/store/useGuideStore.ts)、[App.tsx](file:///d:/AnnaDome/src/App.tsx)、[ProjectHubView.tsx](file:///d:/AnnaDome/src/components/hub/ProjectHubView.tsx))：所有帳號（含現有帳號）首次於自建專案按下「💾 儲存」時，將大廳內殘留之 `(範例)` 專案（附完整明細）自動移入 10 天刪除暫存區、同步更新雲端，並跳出「範例行程將自動收置垃圾桶」提醒視窗（每人僅自動收納一次，事後手動還原不會再被自動移除）；同步移除大廳卡片共編狀態框與大廳頂部「📤 匯入 JSON」按鈕
                 - [x] **全站「新增／上傳」類按鈕統一為暖陶磚紅 (`#c86d51` / hover `#b55e43` 白字)**：涵蓋 `📁 上傳照片`、`+ 新增去程航班`、`+ 新增回程航班`、`+ 新增飯店`、`+ 新增天數`、`+ 新增景點時段`、`+ 新增購物項目`、`+ 新增優惠券`、`+ 新增票券 / 文件`
                 - [x] 第二層編輯子區塊（去程／回程航班區與航段卡、住宿飯店卡、每日行程 DayCard、景點 SpotCard、購物項目列、優惠券卡、票券文件卡）全面加上亮藍聚焦提示外框 (`focus-within:border-blue-500 ring-2`)
                 - [x] 即時預覽區（`PreviewModal`、`HeroBannerView`、`DetailsAccordion` 與各預覽卡片）大幅縮減外框間距與內距，同畫面可多呈現約 35%~40% 資訊
