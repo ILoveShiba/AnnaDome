@@ -86,19 +86,29 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
           },
         ];
 
+  const isDomestic = STATE.tripType === 'domestic';
   const visibleFlights = flightsList
     .map((fl, fIdx) => ({ fl, fIdx }))
     .filter(({ fl }) => hasText(fl.flightNo) || hasText(fl.time) || hasText(fl.dep) || hasText(fl.arr));
 
   if (visibleFlights.length > 0) {
+    const secTitle = isDomestic
+      ? `🚆 1. 往返交通資訊 (Transport · ${visibleFlights.length} 段)`
+      : `🛫 1. 航班資訊 (Flights · ${visibleFlights.length} 段)`;
     html +=
-      `<details open class="section-card" id="sec-flight"><summary><span>🛫 1. 航班資訊 (Flights · ${visibleFlights.length} 段)</span><span class="chev">▾</span></summary><div class="section-body grid-2">`;
+      `<details open class="section-card" id="sec-flight"><summary><span>${secTitle}</span><span class="chev">▾</span></summary><div class="section-body grid-2">`;
     visibleFlights.forEach(({ fl, fIdx }) => {
       const basePath = `flights.${fIdx}`;
       const isReturn =
         fl.direction === 'inbound' ||
         (!fl.direction && ((fl.type || '').includes('回') || fIdx % 2 === 1));
-      const fallbackType = isReturn ? '回程航班' : '去程航班';
+      const fallbackType = isDomestic
+        ? isReturn
+          ? '回程交通'
+          : '去程交通'
+        : isReturn
+          ? '回程航班'
+          : '去程航班';
       const depOk = hasText(fl.dep);
       const arrOk = hasText(fl.arr);
       html +=
@@ -108,7 +118,7 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
       if (hasText(fl.flightNo)) {
         html +=
           '<strong>' +
-          renderStaticSpan(basePath + '.flightNo', fl.flightNo, '班機代碼') +
+          renderStaticSpan(basePath + '.flightNo', fl.flightNo, isDomestic ? '交通方式 / 車次' : '班機代碼') +
           '</strong>';
       }
       html += '</div>';
@@ -121,13 +131,13 @@ function buildStaticBodyHtml(STATE: TravelGuideData): string {
       if (depOk || arrOk) {
         html += '<div style="font-size:15px;font-weight:600;color:#1c1917;margin-top:6px;">';
         if (depOk) {
-          html += '🛫 ' + renderStaticSpan(basePath + '.dep', fl.dep, '出發機場');
+          html += (isDomestic ? '📍 ' : '🛫 ') + renderStaticSpan(basePath + '.dep', fl.dep, isDomestic ? '出發地' : '出發機場');
         }
         if (depOk && arrOk) {
           html += ' → ';
         }
         if (arrOk) {
-          html += '🛬 ' + renderStaticSpan(basePath + '.arr', fl.arr, '抵達機場');
+          html += (isDomestic ? '🏁 ' : '🛬 ') + renderStaticSpan(basePath + '.arr', fl.arr, isDomestic ? '目的地' : '抵達機場');
         }
         html += '</div>';
       }
@@ -709,26 +719,30 @@ export const compileToSingleHtml = (data: TravelGuideData): string => {
       }
       html += '</header>';
 
-      // Flights
+      // Flights / Domestic Transport
+      const isDom = STATE.tripType === 'domestic';
       const flightsList = (STATE.flights && STATE.flights.length) ? STATE.flights : [
-        { type: '去程航班', flightNo: STATE.flightInNo, time: STATE.flightInTime, dep: STATE.flightInDep, arr: STATE.flightInArr },
-        { type: '回程航班', flightNo: STATE.flightOutNo, time: STATE.flightOutTime, dep: STATE.flightOutDep, arr: STATE.flightOutArr }
+        { type: isDom ? '去程交通' : '去程航班', flightNo: STATE.flightInNo, time: STATE.flightInTime, dep: STATE.flightInDep, arr: STATE.flightInArr },
+        { type: isDom ? '回程交通' : '回程航班', flightNo: STATE.flightOutNo, time: STATE.flightOutTime, dep: STATE.flightOutDep, arr: STATE.flightOutArr }
       ];
       const visibleFlights = flightsList
         .map((fl, fIdx) => ({ fl, fIdx }))
         .filter(({ fl }) => isEditMode || hasVal(fl.flightNo) || hasVal(fl.time) || hasVal(fl.dep) || hasVal(fl.arr));
 
       if (visibleFlights.length > 0 || isEditMode) {
-        html += '<details open class="section-card" id="sec-flight"><summary><span>🛫 1. 航班資訊 (Flights · ' + visibleFlights.length + ' 段)</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
+        const flightSecLabel = isDom
+          ? '🚆 1. 往返交通資訊 (Transport · ' + visibleFlights.length + ' 段)'
+          : '🛫 1. 航班資訊 (Flights · ' + visibleFlights.length + ' 段)';
+        html += '<details open class="section-card" id="sec-flight"><summary><span>' + flightSecLabel + '</span><span class="chev">▾</span></summary><div class="section-body grid-2">';
         visibleFlights.forEach(({ fl, fIdx }) => {
           const basePath = 'flights.' + fIdx;
           const isRet = fl.direction === 'inbound' || (!fl.direction && ((fl.type || '').indexOf('回') !== -1 || fIdx % 2 === 1));
-          const fallbackType = isRet ? '回程航班' : '去程航班';
+          const fallbackType = isDom ? (isRet ? '回程交通' : '去程交通') : (isRet ? '回程航班' : '去程航班');
           const depOk = hasVal(fl.dep);
           const arrOk = hasVal(fl.arr);
           html += '<div class="subcard"><div><span class="badge">' + (isEditMode ? renderSpan(basePath + '.type', fl.type, fallbackType) : esc((fl.type || '').trim() || fallbackType)) + '</span>';
           if (hasVal(fl.flightNo) || isEditMode) {
-            html += '<strong>' + renderSpan(basePath + '.flightNo', fl.flightNo, '班機代碼') + '</strong>';
+            html += '<strong>' + renderSpan(basePath + '.flightNo', fl.flightNo, isDom ? '交通方式 / 車次' : '班機代碼') + '</strong>';
           }
           html += '</div>';
           if (hasVal(fl.time) || isEditMode) {
@@ -737,13 +751,13 @@ export const compileToSingleHtml = (data: TravelGuideData): string => {
           if (isEditMode || depOk || arrOk) {
             html += '<div style="font-size:15px;font-weight:600;color:#1c1917;margin-top:6px;">';
             if (isEditMode || depOk) {
-              html += '🛫 ' + renderSpan(basePath + '.dep', fl.dep, '出發機場');
+              html += (isDom ? '📍 ' : '🛫 ') + renderSpan(basePath + '.dep', fl.dep, isDom ? '出發地' : '出發機場');
             }
             if (isEditMode || (depOk && arrOk)) {
               html += ' → ';
             }
             if (isEditMode || arrOk) {
-              html += '🛬 ' + renderSpan(basePath + '.arr', fl.arr, '抵達機場');
+              html += (isDom ? '🏁 ' : '🛬 ') + renderSpan(basePath + '.arr', fl.arr, isDom ? '目的地' : '抵達機場');
             }
             html += '</div>';
           }

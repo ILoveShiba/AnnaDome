@@ -21,10 +21,13 @@ export function resolveWorkspaceCloudKey(userId: string, username: string): stri
   return (username || userId || 'guest').trim().toLowerCase();
 }
 
-function stripBase64Image(url?: string): string {
+// 經 imageUtils 壓縮後之本機封面約 35KB~75KB；僅攔截超過 ~180KB 的未壓縮巨型圖片，避免誤洗正常上傳的封面照
+const MAX_CLOUD_DATA_URL_LENGTH = 240000;
+
+function sanitizeCoverForCloud(url?: string): string {
   const val = (url || '').trim();
   if (!val) return '';
-  if (val.toLowerCase().startsWith('data:image/')) {
+  if (val.toLowerCase().startsWith('data:image/') && val.length > MAX_CLOUD_DATA_URL_LENGTH) {
     return '';
   }
   return val;
@@ -63,7 +66,7 @@ export async function pushEntireHubToFirebase(
     const cleanedProjects: ProjectMeta[] = slimMode
       ? projects.map((p) => ({
           ...p,
-          cover: stripBase64Image(p.cover),
+          cover: sanitizeCoverForCloud(p.cover),
         }))
       : projects;
 
@@ -75,7 +78,7 @@ export async function pushEntireHubToFirebase(
           ? {
               ...data,
               firebaseDbUrl: '',
-              coverUrl: stripBase64Image(data.coverUrl),
+              coverUrl: sanitizeCoverForCloud(data.coverUrl),
             }
           : data;
       }

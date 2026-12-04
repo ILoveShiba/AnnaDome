@@ -7,10 +7,12 @@ export const FlightSection: React.FC<{
   isOpen?: boolean;
   onToggleOpen?: () => void;
 }> = ({ isActive = false, isOpen = false, onToggleOpen }) => {
+  const tripType = useGuideStore((s) => s.tripType) || 'international';
   const flights = useGuideStore((s) => s.flights);
   const addFlight = useGuideStore((s) => s.addFlight);
   const updateFlight = useGuideStore((s) => s.updateFlight);
   const deleteFlight = useGuideStore((s) => s.deleteFlight);
+  const isDomestic = tripType === 'domestic';
 
   const outboundFlights = flights.filter((f, idx) =>
     f.direction ? f.direction === 'outbound' : !f.type?.includes('回') && idx === 0
@@ -49,7 +51,15 @@ export const FlightSection: React.FC<{
               type="text"
               value={flight.type}
               onChange={(e) => updateFlight(flight.id, { type: e.target.value })}
-              placeholder={isOutbound ? '例：去程航班' : '例：回程航班'}
+              placeholder={
+                isDomestic
+                  ? isOutbound
+                    ? '例：高鐵去程 / 自駕'
+                    : '例：高鐵回程'
+                  : isOutbound
+                    ? '例：去程航班'
+                    : '例：回程航班'
+              }
               className="px-2 py-0.5 border border-slate-300 rounded text-xs font-bold text-[#c86d51] bg-white w-36"
             />
           </div>
@@ -63,11 +73,11 @@ export const FlightSection: React.FC<{
           </button>
         </div>
 
-        {/* 第一排：日期 + 起飛時間 + 抵達時間 */}
+        {/* 第一排：日期 + 出發／起飛時間 + 抵達時間 */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 mb-1.5">
           <div>
             <label className="block text-[11.5px] leading-tight font-bold mb-0.5 text-slate-600">
-              航班日期：
+              {isDomestic ? '出發日期：' : '航班日期：'}
             </label>
             <input
               type="date"
@@ -86,7 +96,7 @@ export const FlightSection: React.FC<{
 
           <div>
             <label className="block text-[11.5px] leading-tight font-bold mb-0.5 text-slate-600">
-              起飛時間：
+              {isDomestic ? '出發時間：' : '起飛時間：'}
             </label>
             <input
               type="time"
@@ -123,15 +133,15 @@ export const FlightSection: React.FC<{
           </div>
         </div>
 
-        {/* 第二排：班機代號 + 出發機場 + 抵達機場 */}
+        {/* 第二排：班機代號／車次 + 出發地／機場 + 目的地／機場 */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
           <div>
             <label className="block text-[11.5px] leading-tight font-bold mb-0.5 text-slate-600">
-              班機代號：
+              {isDomestic ? '交通方式 / 車次：' : '班機代號：'}
             </label>
             <input
               type="text"
-              placeholder="例：JX800"
+              placeholder={isDomestic ? '例：高鐵 0815 / 自駕租車' : '例：JX800'}
               value={flight.flightNo}
               onChange={(e) => updateFlight(flight.id, { flightNo: e.target.value })}
               className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"
@@ -140,11 +150,11 @@ export const FlightSection: React.FC<{
 
           <div>
             <label className="block text-[11.5px] leading-tight font-bold mb-0.5 text-slate-600">
-              出發機場：
+              {isDomestic ? '出發地：' : '出發機場：'}
             </label>
             <input
               type="text"
-              placeholder="例：桃園機場 T1"
+              placeholder={isDomestic ? '例：台北車站 / 家裡出發' : '例：桃園機場 T1'}
               value={flight.dep}
               onChange={(e) => updateFlight(flight.id, { dep: e.target.value })}
               className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"
@@ -153,11 +163,11 @@ export const FlightSection: React.FC<{
 
           <div>
             <label className="block text-[11.5px] leading-tight font-bold mb-0.5 text-slate-600">
-              抵達機場：
+              {isDomestic ? '目的地：' : '抵達機場：'}
             </label>
             <input
               type="text"
-              placeholder="例：成田機場 T2"
+              placeholder={isDomestic ? '例：左營站 / 台南市區' : '例：成田機場 T2'}
               value={flight.arr}
               onChange={(e) => updateFlight(flight.id, { arr: e.target.value })}
               className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"
@@ -195,7 +205,7 @@ export const FlightSection: React.FC<{
       >
         <div className="flex items-center gap-2 min-w-0">
           <div className="text-[14px] leading-tight font-bold border-l-4 border-[#c86d51] pl-2 truncate">
-            航班時間資訊
+            {isDomestic ? '往返交通資訊' : '航班時間資訊'}
           </div>
           {isActive && (
             <span title="目前編輯中" className="text-xs leading-none shrink-0">
@@ -209,11 +219,17 @@ export const FlightSection: React.FC<{
       </summary>
 
       <div className="p-2.5">
-        {/* 區塊 A：去程航班 */}
+        {isDomestic && (
+          <div className="mb-2 px-2.5 py-1.5 rounded-md bg-slate-100 border border-slate-200 text-[11.5px] text-slate-600">
+            💡 國內旅遊選填：可記錄高鐵、台鐵、租車、客運或離島船班；若是自駕不想填寫，直接留白即可（預覽與匯出會自動隱藏）。
+          </div>
+        )}
+
+        {/* 區塊 A：去程航班／去程交通 */}
         <div className="border-[1.5px] border-blue-200 bg-blue-50/40 rounded-lg p-2 mb-2 transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/45 focus-within:shadow-sm">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[13px] leading-tight font-bold text-[#1a2a3a] flex items-center gap-1">
-              🛫 去程航班
+              {isDomestic ? '🚆 去程交通' : '🛫 去程航班'}
             </span>
             <span className="text-xs text-slate-500 font-semibold">
               {outboundFlights.length} 段
@@ -227,7 +243,7 @@ export const FlightSection: React.FC<{
               )
             ) : (
               <div className="text-xs text-slate-400 bg-white border border-dashed border-slate-300 rounded p-2 text-center">
-                尚無去程航班
+                {isDomestic ? '尚無去程交通（自駕或無需記錄可留白）' : '尚無去程航班'}
               </div>
             )}
           </div>
@@ -237,15 +253,15 @@ export const FlightSection: React.FC<{
             onClick={() => addFlight('outbound')}
             className="bg-[#c86d51] hover:bg-[#b55e43] text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer transition-colors"
           >
-            + 新增去程航班
+            {isDomestic ? '+ 新增去程交通' : '+ 新增去程航班'}
           </button>
         </div>
 
-        {/* 區塊 B：回程航班 */}
+        {/* 區塊 B：回程航班／回程交通 */}
         <div className="border-[1.5px] border-amber-200 bg-amber-50/40 rounded-lg p-2 transition-all focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-400/45 focus-within:shadow-sm">
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[13px] leading-tight font-bold text-[#7c2d12] flex items-center gap-1">
-              🛬 回程航班
+              {isDomestic ? '🚆 回程交通' : '🛬 回程航班'}
             </span>
             <span className="text-xs text-slate-500 font-semibold">
               {inboundFlights.length} 段
@@ -259,7 +275,7 @@ export const FlightSection: React.FC<{
               )
             ) : (
               <div className="text-xs text-slate-400 bg-white border border-dashed border-slate-300 rounded p-2 text-center">
-                尚無回程航班
+                {isDomestic ? '尚無回程交通（自駕或無需記錄可留白）' : '尚無回程航班'}
               </div>
             )}
           </div>
@@ -269,7 +285,7 @@ export const FlightSection: React.FC<{
             onClick={() => addFlight('inbound')}
             className="bg-[#c86d51] hover:bg-[#b55e43] text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer"
           >
-            + 新增回程航班
+            {isDomestic ? '+ 新增回程交通' : '+ 新增回程航班'}
           </button>
         </div>
       </div>

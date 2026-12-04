@@ -6,9 +6,12 @@ export interface CollaboratorEntry {
   lastActiveAt: string;
 }
 
+export type TripType = 'international' | 'domestic';
+
 export interface ProjectMeta {
   id: string;
   title: string;
+  tripType?: TripType;
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
   cover: string;
@@ -93,6 +96,7 @@ export interface TravelGuideData {
   // 雲端與手冊基礎設定
   firebaseDbUrl: string;
   firebaseRoomId: string;
+  tripType?: TripType; // 'international' (國外旅遊，預設) | 'domestic' (國內旅遊)
   guideTitle: string;
   guideSubtitle: string;
   guideSummary: string;

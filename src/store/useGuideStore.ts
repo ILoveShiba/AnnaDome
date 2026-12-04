@@ -634,6 +634,7 @@ const HCMC_SAMPLE_DATA: TravelGuideData = {
 export const createBlankGuideData = (projectId = '', userId = getActiveUserId()): TravelGuideData => ({
   firebaseDbUrl: getGlobalFirebaseUrlForUser(userId),
   firebaseRoomId: projectId,
+  tripType: 'international',
   ownerId: userId,
   ownerName: useAuthStore.getState().currentUser?.username || 'admin',
   isCoEditing: false,
@@ -963,22 +964,33 @@ function normalizeGuideData(
   const legacyFlightFields = syncLegacyFlightFields(normalizedFlights);
   const { outboundDate, inboundDate } = deriveFlightDates(normalizedFlights);
   const globalFbUrl = getGlobalFirebaseUrlForUser(userId);
+  const resolvedTripType = raw.tripType === 'domestic' ? 'domestic' : 'international';
+  const isDomestic = resolvedTripType === 'domestic';
 
-  const resolvedStartDate =
-    outboundDate ||
-    raw.startDate ||
-    extractDateFromStr(legacyFlightFields.flightInTime) ||
-    '';
-  const resolvedEndDate =
-    inboundDate ||
-    raw.endDate ||
-    extractDateFromStr(legacyFlightFields.flightOutTime) ||
-    resolvedStartDate;
+  const resolvedStartDate = isDomestic
+    ? raw.startDate ||
+      outboundDate ||
+      extractDateFromStr(legacyFlightFields.flightInTime) ||
+      ''
+    : outboundDate ||
+      raw.startDate ||
+      extractDateFromStr(legacyFlightFields.flightInTime) ||
+      '';
+  const resolvedEndDate = isDomestic
+    ? raw.endDate ||
+      inboundDate ||
+      extractDateFromStr(legacyFlightFields.flightOutTime) ||
+      resolvedStartDate
+    : inboundDate ||
+      raw.endDate ||
+      extractDateFromStr(legacyFlightFields.flightOutTime) ||
+      resolvedStartDate;
 
   const merged: TravelGuideData = {
     ...base,
     ...raw,
     ...legacyFlightFields,
+    tripType: resolvedTripType,
     startDate: resolvedStartDate,
     endDate: resolvedEndDate,
     flights: normalizedFlights,
@@ -1349,6 +1361,7 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     const snapshot: TravelGuideData = {
       firebaseDbUrl: globalFbUrl || s.firebaseDbUrl,
       firebaseRoomId: s.firebaseRoomId || pid,
+      tripType: s.tripType || 'international',
       ownerId: resolvedOwnerId,
       ownerName: resolvedOwnerName,
       isCoEditing: resolvedIsCoEditing,
@@ -1383,20 +1396,31 @@ export const useGuideStore = create<GuideState>()((set, get) => {
 
     const today = new Date().toISOString().split('T')[0];
     const { outboundDate, inboundDate } = deriveFlightDates(s.flights || []);
+    const isDomestic = s.tripType === 'domestic';
 
-    const inferredStart =
-      outboundDate ||
-      extractDateFromStr(s.flightInTime) ||
-      s.startDate ||
-      (s.hotels[0] && s.hotels[0].checkIn) ||
-      today;
+    const inferredStart = isDomestic
+      ? s.startDate ||
+        outboundDate ||
+        extractDateFromStr(s.flightInTime) ||
+        (s.hotels[0] && s.hotels[0].checkIn) ||
+        today
+      : outboundDate ||
+        extractDateFromStr(s.flightInTime) ||
+        s.startDate ||
+        (s.hotels[0] && s.hotels[0].checkIn) ||
+        today;
 
-    let inferredEnd =
-      inboundDate ||
-      extractDateFromStr(s.flightOutTime) ||
-      s.endDate ||
-      (s.hotels[0] && s.hotels[0].checkOut) ||
-      '';
+    let inferredEnd = isDomestic
+      ? s.endDate ||
+        inboundDate ||
+        extractDateFromStr(s.flightOutTime) ||
+        (s.hotels[0] && s.hotels[0].checkOut) ||
+        ''
+      : inboundDate ||
+        extractDateFromStr(s.flightOutTime) ||
+        s.endDate ||
+        (s.hotels[0] && s.hotels[0].checkOut) ||
+        '';
 
     if (!inferredEnd && inferredStart && s.days.length > 0) {
       const d = new Date(inferredStart);
@@ -1417,6 +1441,7 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     const updatedMeta: ProjectMeta = {
       id: pid,
       title: cleanTitle,
+      tripType: s.tripType || 'international',
       startDate: inferredStart,
       endDate: inferredEnd,
       cover: cleanCover,
@@ -1534,13 +1559,48 @@ export const useGuideStore = create<GuideState>()((set, get) => {
 
     replaceAllProjectsFromCloud: (projects, guidesMap) => {
       const userId = getActiveUserId();
+      const prevLocalProjects = get().projects;
+      const prevLocalCoverById = new Map<string, string>();
+      prevLocalProjects.forEach((lp) => {
+        if (lp.cover && lp.cover.trim()) {
+          prevLocalCoverById.set(lp.id, lp.cover.trim());
+        }
+      });
+
+      const mergedProjects = projects.map((cp) => {
+        const cloudCover = (cp.cover || '').trim();
+        const cloudGuideCover = (guidesMap?.[cp.id]?.coverUrl || '').trim();
+        const localFallbackCover = prevLocalCoverById.get(cp.id) || '';
+        const resolvedCover = cloudCover || cloudGuideCover || localFallbackCover;
+        return resolvedCover !== cp.cover ? { ...cp, cover: resolvedCover } : cp;
+      });
+
+      const mergedCoverById = new Map<string, string>();
+      mergedProjects.forEach((p) => {
+        if (p.cover && p.cover.trim()) mergedCoverById.set(p.id, p.cover.trim());
+      });
+
       Object.entries(guidesMap).forEach(([pid, gData]) => {
+        const normalized = normalizeGuideData(gData, pid, userId);
+        if (!normalized.coverUrl || !normalized.coverUrl.trim()) {
+          const existingLocalStr = safeGetStorage(getGuideKeyForUser(userId, pid));
+          let existingLocalCover = '';
+          if (existingLocalStr) {
+            try {
+              const parsed = JSON.parse(existingLocalStr);
+              existingLocalCover = (parsed?.coverUrl || '').trim();
+            } catch {}
+          }
+          normalized.coverUrl =
+            mergedCoverById.get(pid) || existingLocalCover || normalized.coverUrl;
+        }
         safeSetStorage(
           getGuideKeyForUser(userId, pid),
-          JSON.stringify(normalizeGuideData(gData, pid, userId))
+          JSON.stringify(normalized)
         );
       });
-      const cleanedProjects = purgeSampleProjectsIfHasCustomProjects(userId, projects);
+
+      const cleanedProjects = purgeSampleProjectsIfHasCustomProjects(userId, mergedProjects);
       safeSetStorage(getHubKeyForUser(userId), JSON.stringify(cleanedProjects));
       set({
         projects: cleanedProjects,
@@ -1710,6 +1770,25 @@ export const useGuideStore = create<GuideState>()((set, get) => {
         true
       ).catch(() => {});
       scheduleAutoPushHubToFirebase(userId, username, nextProjects, true);
+
+      // 5. 若此專案已開啟共同編輯（或為受邀共編專案），同步立即寫入 /shared_rooms/<roomId>.json 並押上最新時間戳，避免進入編輯器時被舊封面覆蓋
+      const targetMeta = nextProjects.find((p) => p.id === projectId);
+      if (targetMeta?.isCoEditing || targetMeta?.isSharedWithMe || updatedGuide.isCoEditing) {
+        const roomId = (
+          targetMeta?.roomId ||
+          updatedGuide.firebaseRoomId ||
+          projectId
+        ).trim();
+        if (roomId) {
+          restoreSharedRoomByOwner(
+            roomId,
+            { ...updatedGuide, buildTime: nowIso },
+            updatedGuide.ownerId || targetMeta?.ownerId || userId,
+            updatedGuide.ownerName || targetMeta?.ownerName || username,
+            getGlobalFirebaseUrlForUser(userId)
+          ).catch(() => {});
+        }
+      }
     },
 
     autoPullHubFromCloudIfConfigured: async () => {
@@ -2452,9 +2531,28 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     setShowInlinePreview: (show) => set({ showInlinePreview: show }),
 
     updateField: (field, value) =>
-      applyAndPersist(() => ({
-        [field]: value,
-      })),
+      applyAndPersist((state) => {
+        if (field === 'tripType') {
+          const nextType = value === 'domestic' ? 'domestic' : 'international';
+          const mappedFlights = (state.flights || []).map((f) => {
+            if (nextType === 'domestic') {
+              if (f.type === '去程航班') return { ...f, type: '去程交通' };
+              if (f.type === '回程航班') return { ...f, type: '回程交通' };
+            } else {
+              if (f.type === '去程交通') return { ...f, type: '去程航班' };
+              if (f.type === '回程交通') return { ...f, type: '回程航班' };
+            }
+            return f;
+          });
+          return {
+            tripType: nextType,
+            flights: mappedFlights,
+          };
+        }
+        return {
+          [field]: value,
+        };
+      }),
 
     setFlightInTime: (timeStr) =>
       applyAndPersist((state) => {
@@ -2489,14 +2587,24 @@ export const useGuideStore = create<GuideState>()((set, get) => {
 
     setProjectDates: (startDate, endDate) =>
       applyAndPersist((state) => {
-        const updatedDays = computeDayTitlesWithStartDate(
-          state.days,
-          state.flights[0]?.time || state.flightInTime || startDate,
-          startDate
-        );
+        const isDomestic = state.tripType === 'domestic';
+        const effectiveStart = startDate || '';
+        const effectiveEnd =
+          endDate && (!effectiveStart || endDate >= effectiveStart)
+            ? endDate
+            : effectiveStart;
+        const updatedDays = effectiveStart
+          ? computeDayTitlesWithStartDate(
+              state.days,
+              isDomestic
+                ? effectiveStart
+                : state.flights[0]?.time || state.flightInTime || effectiveStart,
+              effectiveStart
+            )
+          : state.days;
         return {
-          startDate,
-          endDate: endDate && endDate >= startDate ? endDate : startDate,
+          startDate: effectiveStart,
+          endDate: effectiveEnd,
           days: updatedDays,
         };
       }),
@@ -2504,16 +2612,25 @@ export const useGuideStore = create<GuideState>()((set, get) => {
     addFlight: (direction = 'outbound') =>
       applyAndPersist((state) => {
         const isOutbound = direction === 'outbound';
+        const isDomestic = state.tripType === 'domestic';
         const sameDirCount = state.flights.filter(
           (f) => (f.direction || 'outbound') === direction
         ).length;
-        const defaultLabel = isOutbound
-          ? sameDirCount === 0
-            ? '去程航班'
-            : `去程第 ${sameDirCount + 1} 段 / 轉機`
-          : sameDirCount === 0
-            ? '回程航班'
-            : `回程第 ${sameDirCount + 1} 段 / 轉機`;
+        const defaultLabel = isDomestic
+          ? isOutbound
+            ? sameDirCount === 0
+              ? '去程交通'
+              : `去程第 ${sameDirCount + 1} 段`
+            : sameDirCount === 0
+              ? '回程交通'
+              : `回程第 ${sameDirCount + 1} 段`
+          : isOutbound
+            ? sameDirCount === 0
+              ? '去程航班'
+              : `去程第 ${sameDirCount + 1} 段 / 轉機`
+            : sameDirCount === 0
+              ? '回程航班'
+              : `回程第 ${sameDirCount + 1} 段 / 轉機`;
 
         const newFlight: FlightItem = {
           id: uid(),
@@ -2567,12 +2684,17 @@ export const useGuideStore = create<GuideState>()((set, get) => {
 
         const legacy = syncLegacyFlightFields(nextFlights);
         const { outboundDate, inboundDate } = deriveFlightDates(nextFlights);
+        const isDomestic = state.tripType === 'domestic';
 
-        const nextStartDate = outboundDate || state.startDate || '';
-        const nextEndDate = inboundDate || outboundDate || state.endDate || nextStartDate;
+        const nextStartDate = isDomestic
+          ? state.startDate || outboundDate || ''
+          : outboundDate || state.startDate || '';
+        const nextEndDate = isDomestic
+          ? state.endDate || inboundDate || nextStartDate
+          : inboundDate || outboundDate || state.endDate || nextStartDate;
         const updatedDays = computeDayTitlesWithStartDate(
           state.days,
-          legacy.flightInTime || nextStartDate,
+          isDomestic ? nextStartDate : legacy.flightInTime || nextStartDate,
           nextStartDate
         );
 
@@ -2590,11 +2712,16 @@ export const useGuideStore = create<GuideState>()((set, get) => {
         const nextFlights = state.flights.filter((f) => f.id !== id);
         const legacy = syncLegacyFlightFields(nextFlights);
         const { outboundDate, inboundDate } = deriveFlightDates(nextFlights);
-        const nextStartDate = outboundDate || state.startDate || '';
-        const nextEndDate = inboundDate || outboundDate || state.endDate || nextStartDate;
+        const isDomestic = state.tripType === 'domestic';
+        const nextStartDate = isDomestic
+          ? state.startDate || outboundDate || ''
+          : outboundDate || state.startDate || '';
+        const nextEndDate = isDomestic
+          ? state.endDate || inboundDate || nextStartDate
+          : inboundDate || outboundDate || state.endDate || nextStartDate;
         const updatedDays = computeDayTitlesWithStartDate(
           state.days,
-          legacy.flightInTime || nextStartDate,
+          isDomestic ? nextStartDate : legacy.flightInTime || nextStartDate,
           nextStartDate
         );
         return {
@@ -2888,6 +3015,7 @@ export const useGuideStore = create<GuideState>()((set, get) => {
       return {
         firebaseDbUrl: globalFbUrl || s.firebaseDbUrl,
         firebaseRoomId: s.firebaseRoomId || s.currentProjectId || 'default_trip',
+        tripType: s.tripType || 'international',
         ownerId: s.ownerId || userId,
         ownerName: s.ownerName || useAuthStore.getState().currentUser?.username || 'admin',
         isCoEditing: Boolean(s.isCoEditing),

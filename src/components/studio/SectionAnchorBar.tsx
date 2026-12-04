@@ -1,5 +1,6 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { scrollPreviewToSyncId } from '../../services/previewSync';
+import { useGuideStore } from '../../store/useGuideStore';
 
 export interface AnchorSectionItem {
   id: string;
@@ -39,6 +40,8 @@ export const SectionAnchorBar: React.FC<SectionAnchorBarProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+  const tripType = useGuideStore((s) => s.tripType) || 'international';
+  const isDomestic = tripType === 'domestic';
 
   const updateScrollIndicators = useCallback(() => {
     const el = scrollRef.current;
@@ -146,6 +149,8 @@ export const SectionAnchorBar: React.FC<SectionAnchorBarProps> = ({
           >
             {STUDIO_ANCHOR_SECTIONS.map((navItem) => {
               const isCurrent = activeSectionId === navItem.id;
+              const displayLabel =
+                navItem.id === 'studio-sec-2' && isDomestic ? '🚆 交通' : navItem.label;
               return (
                 <button
                   key={navItem.id}
@@ -158,7 +163,7 @@ export const SectionAnchorBar: React.FC<SectionAnchorBarProps> = ({
                       : 'bg-slate-50/80 hover:bg-slate-100 text-slate-700 border-slate-200/80 hover:border-slate-300'
                   }`}
                 >
-                  {navItem.label}
+                  {displayLabel}
                 </button>
               );
             })}

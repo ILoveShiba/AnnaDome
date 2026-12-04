@@ -6,10 +6,12 @@ export const ShoppingManager: React.FC<{
   isOpen?: boolean;
   onToggleOpen?: () => void;
 }> = ({ isActive = false, isOpen = false, onToggleOpen }) => {
+  const tripType = useGuideStore((s) => s.tripType) || 'international';
   const shopping = useGuideStore((s) => s.shopping);
   const addShopping = useGuideStore((s) => s.addShopping);
   const updateShopping = useGuideStore((s) => s.updateShopping);
   const deleteShopping = useGuideStore((s) => s.deleteShopping);
+  const isDomestic = tripType === 'domestic';
 
   return (
     <details
@@ -61,14 +63,14 @@ export const ShoppingManager: React.FC<{
               <input
                 type="text"
                 value={item.cat}
-                placeholder="品項 (例：1. 合利他命)"
+                placeholder={isDomestic ? '品項 (例：連得堂煎餅 / 在地伴手禮)' : '品項 (例：1. 合利他命)'}
                 onChange={(e) => updateShopping(item.id, { cat: e.target.value })}
                 className="flex-[0.35] min-w-[140px] px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"
               />
               <input
                 type="text"
                 value={item.desc}
-                placeholder="購買地點與退稅提醒"
+                placeholder={isDomestic ? '購買地點與預訂／限量提醒' : '購買地點與退稅提醒'}
                 onChange={(e) => updateShopping(item.id, { desc: e.target.value })}
                 className="flex-[0.6] min-w-[180px] px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"
               />

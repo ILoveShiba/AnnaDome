@@ -1,5 +1,5 @@
 import React from 'react';
-import { PlaneTakeoff, PlaneLanding, Clock, ArrowRight } from 'lucide-react';
+import { PlaneTakeoff, PlaneLanding, Train, Clock, ArrowRight } from 'lucide-react';
 import { useGuideStore } from '../../store/useGuideStore';
 import { DetailsAccordion } from '../common/DetailsAccordion';
 import { SchemeCPlaceholder } from '../common/SchemeCPlaceholder';
@@ -10,10 +10,12 @@ export interface FlightViewProps {
 }
 
 export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
+  const tripType = useGuideStore((s) => s.tripType) || 'international';
   const flights = useGuideStore((s) => s.flights);
   const addFlight = useGuideStore((s) => s.addFlight);
   const updateFlight = useGuideStore((s) => s.updateFlight);
   const deleteFlight = useGuideStore((s) => s.deleteFlight);
+  const isDomestic = tripType === 'domestic';
 
   const visibleFlights = isEditable
     ? flights
@@ -35,13 +37,17 @@ export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
       <DetailsAccordion
         accordionId="sync-flights"
         accordionGroup="preview-section"
-        title={`航班資訊 (${visibleFlights.length} 段航程)`}
-        icon={<PlaneTakeoff className="w-5 h-5" />}
+        title={
+          isDomestic
+            ? `往返交通資訊 (${visibleFlights.length} 段)`
+            : `航班資訊 (${visibleFlights.length} 段航程)`
+        }
+        icon={isDomestic ? <Train className="w-5 h-5" /> : <PlaneTakeoff className="w-5 h-5" />}
         defaultOpen={false}
         rightActions={
           isEditable ? (
-            <Button size="sm" variant="primary" onClick={addFlight}>
-              ➕ 新增航班
+            <Button size="sm" variant="primary" onClick={() => addFlight('outbound')}>
+              {isDomestic ? '➕ 新增交通' : '➕ 新增航班'}
             </Button>
           ) : undefined
         }
@@ -57,7 +63,13 @@ export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
             const hasArr = Boolean(flight.arr && flight.arr.trim());
             const showRouteBox = isEditable || hasDep || hasArr;
             const showRouteArrow = isEditable || (hasDep && hasArr);
-            const fallbackDirectionLabel = isReturn ? '回程航班' : '去程航班';
+            const fallbackDirectionLabel = isDomestic
+              ? isReturn
+                ? '回程交通'
+                : '去程交通'
+              : isReturn
+                ? '回程航班'
+                : '去程航班';
 
             return (
               <div
@@ -73,7 +85,9 @@ export const FlightView: React.FC<FlightViewProps> = ({ isEditable }) => {
                         : 'bg-amber-100 text-amber-900'
                     }`}
                   >
-                    {isReturn ? (
+                    {isDomestic ? (
+                      <Train className="w-4 h-4" />
+                    ) : isReturn ? (
                       <PlaneLanding className="w-4 h-4" />
                     ) : (
                       <PlaneTakeoff className="w-4 h-4" />

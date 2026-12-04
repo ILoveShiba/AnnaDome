@@ -6,10 +6,12 @@ export const DocManager: React.FC<{
   isOpen?: boolean;
   onToggleOpen?: () => void;
 }> = ({ isActive = false, isOpen = false, onToggleOpen }) => {
+  const tripType = useGuideStore((s) => s.tripType) || 'international';
   const docs = useGuideStore((s) => s.docs);
   const addDoc = useGuideStore((s) => s.addDoc);
   const updateDoc = useGuideStore((s) => s.updateDoc);
   const deleteDoc = useGuideStore((s) => s.deleteDoc);
+  const isDomestic = tripType === 'domestic';
 
   return (
     <details
@@ -77,7 +79,7 @@ export const DocManager: React.FC<{
                 </label>
                 <input
                   type="text"
-                  placeholder="例：Visit Japan Web QR Code"
+                  placeholder={isDomestic ? '例：高鐵訂票代碼 / 飯店訂房憑證' : '例：Visit Japan Web QR Code'}
                   value={doc.title}
                   onChange={(e) => updateDoc(doc.id, { title: e.target.value })}
                   className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"
@@ -90,7 +92,7 @@ export const DocManager: React.FC<{
                 </label>
                 <input
                   type="text"
-                  placeholder="例：下機後連機場 Wi-Fi 開啟"
+                  placeholder={isDomestic ? '例：取票代碼 01234567，現場出示 QR Code' : '例：下機後連機場 Wi-Fi 開啟'}
                   value={doc.note}
                   onChange={(e) => updateDoc(doc.id, { note: e.target.value })}
                   className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white"

@@ -13,6 +13,7 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
   isOpen = true,
   onToggleOpen,
 }) => {
+  const tripType = useGuideStore((s) => s.tripType) || 'international';
   const guideTitle = useGuideStore((s) => s.guideTitle);
   const guideSubtitle = useGuideStore((s) => s.guideSubtitle);
   const guideSummary = useGuideStore((s) => s.guideSummary);
@@ -21,6 +22,8 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
   const coverUrl = useGuideStore((s) => s.coverUrl) || '';
 
   const updateField = useGuideStore((s) => s.updateField);
+  const setProjectDates = useGuideStore((s) => s.setProjectDates);
+  const isDomestic = tripType === 'domestic';
   const coverFileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
 
@@ -83,6 +86,42 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
       </summary>
 
       <div className="p-2.5">
+        {/* 旅遊類型切換器（國外旅遊 / 國內旅遊） */}
+        <div className="mb-2 p-2 rounded-lg bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[12px] font-bold text-slate-700">旅遊類型：</span>
+            <div className="inline-flex rounded-lg bg-slate-200/80 p-0.5 gap-0.5">
+              <button
+                type="button"
+                onClick={() => updateField('tripType', 'international')}
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                  !isDomestic
+                    ? 'bg-[#334155] text-[#fde68a] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                ✈️ 國外旅遊
+              </button>
+              <button
+                type="button"
+                onClick={() => updateField('tripType', 'domestic')}
+                className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all cursor-pointer ${
+                  isDomestic
+                    ? 'bg-[#334155] text-[#fde68a] shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                🚗 國內旅遊
+              </button>
+            </div>
+          </div>
+          <span className="text-[11px] text-slate-500">
+            {isDomestic
+              ? '可直接點選出發／結束日期，航班章節自動轉為「往返交通資訊」（自駕可留白）'
+              : '出發／結束日期將自動連動去程與回程航班日期'}
+          </span>
+        </div>
+
         <div className="mb-1.5">
           <label className="block text-[12px] leading-tight font-bold mb-0.5 text-slate-600">
             手冊大標題：
@@ -90,7 +129,7 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
           <input
             type="text"
             id="guideTitle"
-            placeholder="例：東京 5 日隨身手冊"
+            placeholder={isDomestic ? '例：台南 3 天 2 夜美食漫遊' : '例：東京 5 日隨身手冊'}
             value={guideTitle}
             onChange={(e) => updateField('guideTitle', e.target.value)}
             className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white focus:border-blue-600 focus:outline-none"
@@ -104,7 +143,11 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
           <input
             type="text"
             id="guideSubtitle"
-            placeholder="例：東京夏日漫步 ｜ 08/15 (六) － 08/19 (三)"
+            placeholder={
+              isDomestic
+                ? '例：府城老街吃喝散策 ｜ 10/10 (六) － 10/12 (一)'
+                : '例：東京夏日漫步 ｜ 08/15 (六) － 08/19 (三)'
+            }
             value={guideSubtitle}
             onChange={(e) => updateField('guideSubtitle', e.target.value)}
             className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white focus:border-blue-600 focus:outline-none"
@@ -114,27 +157,46 @@ export const BasicInfoSection: React.FC<SectionHighlightProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mb-1.5 items-start">
           <div>
             <label className="block text-[12px] leading-tight font-bold mb-0.5 text-slate-600">
-              出發日期（連動去程）：
+              {isDomestic ? '出發日期：' : '出發日期（連動去程）：'}
             </label>
-            <input
-              type="text"
-              readOnly
-              value={startDate ? startDate.replace(/-/g, '/') : '自動帶入去程日期'}
-              title="唯讀，自動串聯下方去程航班日期"
-              className="w-full px-2 py-1 border border-slate-200 rounded-md text-[13.5px] leading-snug bg-slate-100 text-slate-600 font-medium cursor-not-allowed select-none"
-            />
+            {isDomestic ? (
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setProjectDates(e.target.value, endDate)}
+                className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white focus:border-blue-600 focus:outline-none"
+              />
+            ) : (
+              <input
+                type="text"
+                readOnly
+                value={startDate ? startDate.replace(/-/g, '/') : '自動帶入去程日期'}
+                title="唯讀，自動串聯下方去程航班日期"
+                className="w-full px-2 py-1 border border-slate-200 rounded-md text-[13.5px] leading-snug bg-slate-100 text-slate-600 font-medium cursor-not-allowed select-none"
+              />
+            )}
           </div>
           <div>
             <label className="block text-[12px] leading-tight font-bold mb-0.5 text-slate-600">
-              結束日期（連動回程）：
+              {isDomestic ? '結束日期：' : '結束日期（連動回程）：'}
             </label>
-            <input
-              type="text"
-              readOnly
-              value={endDate ? endDate.replace(/-/g, '/') : '自動帶入回程日期'}
-              title="唯讀，自動串聯下方回程航班日期"
-              className="w-full px-2 py-1 border border-slate-200 rounded-md text-[13.5px] leading-snug bg-slate-100 text-slate-600 font-medium cursor-not-allowed select-none"
-            />
+            {isDomestic ? (
+              <input
+                type="date"
+                value={endDate}
+                min={startDate || undefined}
+                onChange={(e) => setProjectDates(startDate || e.target.value, e.target.value)}
+                className="w-full px-2 py-1 border border-slate-300 rounded-md text-[13.5px] leading-snug bg-white focus:border-blue-600 focus:outline-none"
+              />
+            ) : (
+              <input
+                type="text"
+                readOnly
+                value={endDate ? endDate.replace(/-/g, '/') : '自動帶入回程日期'}
+                title="唯讀，自動串聯下方回程航班日期"
+                className="w-full px-2 py-1 border border-slate-200 rounded-md text-[13.5px] leading-snug bg-slate-100 text-slate-600 font-medium cursor-not-allowed select-none"
+              />
+            )}
           </div>
         </div>
 

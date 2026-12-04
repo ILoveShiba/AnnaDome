@@ -37,7 +37,8 @@ export const App: React.FC = () => {
   const [openDayId, setOpenDayId] = useState<string | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState<boolean>(false);
-  const [justSavedFabToast, setJustSavedFabToast] = useState<boolean>(false);
+  const [fabSaveLabel, setFabSaveLabel] = useState<string>('');
+  const [isSavingFab, setIsSavingFab] = useState<boolean>(false);
   const [invitedRoomId, setInvitedRoomId] = useState<string | null>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -54,6 +55,8 @@ export const App: React.FC = () => {
 
   const activeView = useGuideStore((s) => s.activeView);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
+  const isCoEditing = useGuideStore((s) => s.isCoEditing);
+  const projects = useGuideStore((s) => s.projects);
   const days = useGuideStore((s) => s.days);
   const addDay = useGuideStore((s) => s.addDay);
   const reorderDays = useGuideStore((s) => s.reorderDays);
@@ -213,7 +216,11 @@ export const App: React.FC = () => {
           className="pb-20"
         >
           <HeaderBar
-            lastSavedAt={lastSavedAt}
+            lastSavedAt={
+              currentUser?.role === 'guest'
+                ? lastSyncedAt || lastSavedAt
+                : lastSavedAt || lastSyncedAt
+            }
             onEnableCoEditing={pushToCloud}
             onOpenMobileMenu={() => setMobileSidebarOpen(true)}
             anchorBar={
@@ -366,27 +373,54 @@ export const App: React.FC = () => {
             </div>
           </main>
 
-          {/* 右下角懸浮操作列：「💾 儲存」＋「👁️ 即時預覽」 */}
+          {/* 右下角懸浮操作列：「💾 儲存」（會員與共編訪客皆可使用）＋「👁️ 即時預覽」 */}
           <div className="fixed bottom-5 right-5 z-40 no-print flex items-center gap-2">
-            {currentUser?.role !== 'guest' && (
-              <button
-                type="button"
-                onClick={() => {
-                  saveCurrentProjectToHub();
-                  setJustSavedFabToast(true);
-                  window.setTimeout(() => setJustSavedFabToast(false), 1800);
-                }}
-                className="bg-emerald-700 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-full text-sm font-bold shadow-xl border border-emerald-400/50 inline-flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
-              >
-                <span>{justSavedFabToast ? '✅ 已儲存' : '💾 儲存'}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={isSavingFab}
+              onClick={async () => {
+                if (isSavingFab) return;
+                setIsSavingFab(true);
+                try {
+                  const currentMeta = projects.find((p) => p.id === currentProjectId);
+                  const coEditOn = Boolean(
+                    isCoEditing ||
+                      currentMeta?.isCoEditing ||
+                      currentMeta?.isSharedWithMe ||
+                      currentUser?.role === 'guest'
+                  );
+                  if (currentUser?.role === 'guest') {
+                    // 訪客僅推播至目前受邀的單一共編房間，不寫入任何人的大廳清單
+                    const ok = await pushToCloud();
+                    setFabSaveLabel(ok ? '✅ 已儲存同步' : '⚠️ 同步失敗');
+                  } else {
+                    saveCurrentProjectToHub();
+                    if (coEditOn) {
+                      const ok = await pushToCloud();
+                      setFabSaveLabel(ok ? '✅ 已儲存同步' : '✅ 已存本機');
+                    } else {
+                      setFabSaveLabel('✅ 已儲存');
+                    }
+                  }
+                  window.setTimeout(() => setFabSaveLabel(''), 2000);
+                } finally {
+                  setIsSavingFab(false);
+                }
+              }}
+              className="bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white px-4 py-2.5 rounded-full text-sm font-bold shadow-xl border border-emerald-400/50 inline-flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"
+            >
+              <span>
+                {isSavingFab ? '⏳ 儲存中...' : fabSaveLabel || '💾 儲存'}
+              </span>
+            </button>
 
             <button
               type="button"
               id="btnPreview"
               onClick={() => {
-                saveCurrentProjectToHub();
+                if (currentUser?.role !== 'guest') {
+                  saveCurrentProjectToHub();
+                }
                 setPreviewModalOpen(true);
               }}
               className="bg-[#c86d51] hover:bg-[#b55e43] text-white px-4 py-2.5 rounded-full text-sm font-bold shadow-xl border border-amber-300/60 inline-flex items-center gap-1.5 transition-all hover:scale-105 cursor-pointer"

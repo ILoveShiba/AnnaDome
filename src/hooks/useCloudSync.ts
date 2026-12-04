@@ -24,6 +24,7 @@ export const useCloudSync = (localBuildTime: string) => {
   const firebaseDbUrl = useGuideStore((s) => s.firebaseDbUrl);
   const firebaseRoomId = useGuideStore((s) => s.firebaseRoomId);
   const isCoEditing = useGuideStore((s) => s.isCoEditing);
+  const coverUrl = useGuideStore((s) => s.coverUrl);
   const projects = useGuideStore((s) => s.projects);
   const buildTime = useGuideStore((s) => s.buildTime);
   const importFromJSON = useGuideStore((s) => s.importFromJSON);
@@ -47,8 +48,28 @@ export const useCloudSync = (localBuildTime: string) => {
   const [lastEditor, setLastEditor] = useState<string>('');
   const [message, setMessage] = useState<string>('已連線至共編頻道');
 
-  const lastPushedBuildTimeRef = useRef<string>(localBuildTime);
+  const lastPushedBuildTimeRef = useRef<string>(buildTime || localBuildTime);
+  const lastProjectKeyRef = useRef<string>('');
+  const lastPushedCoverRef = useRef<string>(coverUrl || '');
   const isApplyingCloudRef = useRef<boolean>(false);
+  const isPushingRef = useRef<boolean>(false);
+
+  const parseTimestampMs = (iso?: string | null): number => {
+    if (!iso) return 0;
+    const ms = new Date(iso).getTime();
+    return isNaN(ms) ? 0 : ms;
+  };
+
+  // 切換專案或房間時，同步將基準時間戳重設為該專案實際的 buildTime，避免殘留上一個專案的舊時間戳
+  useEffect(() => {
+    const projectKey = `${currentProjectId || ''}::${firebaseRoomId || ''}`;
+    if (projectKey !== lastProjectKeyRef.current) {
+      lastProjectKeyRef.current = projectKey;
+      const storeState = useGuideStore.getState();
+      lastPushedBuildTimeRef.current = storeState.buildTime || '';
+      lastPushedCoverRef.current = storeState.coverUrl || '';
+    }
+  }, [currentProjectId, firebaseRoomId]);
 
   const getEndpoint = useCallback(() => {
     const roomId = (firebaseRoomId || currentProjectId || '').trim();
@@ -62,14 +83,19 @@ export const useCloudSync = (localBuildTime: string) => {
   const pushToCloud = useCallback(async () => {
     const endpoint = getEndpoint();
     if (!endpoint) return false;
+    isPushingRef.current = true;
     setStatus('syncing');
     try {
       const currentState = getSnapshot();
+      const snapshotBuildTimeBeforePush = useGuideStore.getState().buildTime || '';
       const isAdmin = currentUser?.userId === ADMIN_USER_ID;
 
-      // 空間瘦身保護：非 admin 帳號在公共 /shared_rooms/ 共編時，不將肥大的 Base64 圖片寫入雲端
+      // 空間保護：壓縮後的本機封面照 (<= 180KB) 完整保留同步給所有共編者；僅攔截未壓縮的巨型 Base64 圖片
       const safeCoverUrl =
-        !isAdmin && currentState.coverUrl && currentState.coverUrl.startsWith('data:image/')
+        !isAdmin &&
+        currentState.coverUrl &&
+        currentState.coverUrl.startsWith('data:image/') &&
+        currentState.coverUrl.length > 240000
           ? PRESET_COVERS[0]
           : currentState.coverUrl;
 
@@ -90,6 +116,7 @@ export const useCloudSync = (localBuildTime: string) => {
           )
         : currentState.collaborators || [];
 
+      const nowIso = new Date().toISOString();
       const sanitizedState = {
         ...currentState,
         firebaseDbUrl: '', // 絕不在共編封包中暴露任何人的 Firebase 網址
@@ -98,11 +125,10 @@ export const useCloudSync = (localBuildTime: string) => {
         ownerId: resolvedOwnerId,
         ownerName: resolvedOwnerName,
         collaborators: updatedCollaborators,
+        buildTime: nowIso,
       };
 
-      const nowIso = new Date().toISOString();
       const editorName = currentUser?.username || '旅伴';
-      lastPushedBuildTimeRef.current = nowIso;
 
       const res = await fetch(endpoint, {
         method: 'PUT',
@@ -114,19 +140,33 @@ export const useCloudSync = (localBuildTime: string) => {
         }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+      // 若推播期間本地沒有再產生更新的修改，同步將本地 buildTime 與基準時間戳對齊為此最後儲存時間
+      lastPushedBuildTimeRef.current = nowIso;
+      lastPushedCoverRef.current = safeCoverUrl || '';
+      if (useGuideStore.getState().buildTime === snapshotBuildTimeBeforePush) {
+        useGuideStore.setState({ buildTime: nowIso });
+      }
+
       setStatus('synced');
-      const timeStr = new Date().toLocaleTimeString('zh-TW');
+      const timeStr = new Date(nowIso).toLocaleTimeString('zh-TW', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
       setLastSyncedAt(timeStr);
       setLastEditor(editorName);
-      setMessage(`已同步共編進度（由 ${editorName} 更新）`);
+      setMessage(`已同步共編進度（由 ${editorName} 儲存）`);
       return true;
     } catch (err) {
       console.warn('離線模式運行中，無法寫入共編房間:', err);
       setStatus('offline');
       setMessage('離線編輯中（待網路恢復後可同步）');
       return false;
+    } finally {
+      isPushingRef.current = false;
     }
-  }, [getEndpoint, getSnapshot, currentUser]);
+  }, [getEndpoint, getSnapshot, currentUser, isCollaboratorOrGuest]);
 
   const syncWithCloud = useCallback(
     async (silent = false) => {
@@ -134,6 +174,20 @@ export const useCloudSync = (localBuildTime: string) => {
       if (!endpoint) {
         setStatus('idle');
         setMessage('尚未指定共編房間 ID');
+        return;
+      }
+
+      // 正在推播中，不進行拉取以免覆蓋剛送出的內容
+      if (isPushingRef.current) return;
+
+      // 背景自動同步（window.focus / 15秒輪詢）時，若本地有尚未完成推播的變更（例如剛上傳完封面照關閉選檔視窗），先跳過拉取，讓本地推播優先完成
+      const liveBuildTime = useGuideStore.getState().buildTime || '';
+      const hasPendingLocalChanges = Boolean(
+        liveBuildTime &&
+          lastPushedBuildTimeRef.current &&
+          liveBuildTime !== lastPushedBuildTimeRef.current
+      );
+      if (silent && hasPendingLocalChanges) {
         return;
       }
 
@@ -176,34 +230,69 @@ export const useCloudSync = (localBuildTime: string) => {
           return;
         }
 
-        const cloudTimestamp = data?.updatedAt ? new Date(data.updatedAt).getTime() : 0;
-        const localTimestamp = new Date(
-          lastPushedBuildTimeRef.current || buildTime || localBuildTime
-        ).getTime();
+        // 若 fetch 過程中本地又發生了新的修改或推播，直接中止此次過時拉取
+        const latestLocalBuild = useGuideStore.getState().buildTime || '';
+        if (isPushingRef.current || (silent && latestLocalBuild !== liveBuildTime)) {
+          return;
+        }
+
+        // Last-Save-Wins：嚴格比較「雲端最後儲存時間」vs「本地最後儲存時間（取兩者最大值）」
+        const cloudUpdatedIso = data?.updatedAt || data?.state?.buildTime || '';
+        const cloudTimestamp = parseTimestampMs(cloudUpdatedIso);
+        const localTimestamp = Math.max(
+          parseTimestampMs(lastPushedBuildTimeRef.current),
+          parseTimestampMs(latestLocalBuild)
+        );
 
         if (data?.state && cloudTimestamp > localTimestamp + 500) {
           isApplyingCloudRef.current = true;
-          lastPushedBuildTimeRef.current = data.updatedAt;
-          importFromJSON(data.state);
+          const resolvedCloudTime = cloudUpdatedIso || new Date().toISOString();
+          lastPushedBuildTimeRef.current = resolvedCloudTime;
+          const localCover = (getSnapshot().coverUrl || '').trim();
+          const incomingState = {
+            ...data.state,
+            coverUrl:
+              !data.state.coverUrl?.trim() && localCover ? localCover : data.state.coverUrl,
+            buildTime: resolvedCloudTime,
+          };
+          importFromJSON(incomingState);
+          useGuideStore.setState({ buildTime: resolvedCloudTime });
+          lastPushedCoverRef.current = incomingState.coverUrl || '';
           setTimeout(() => {
             isApplyingCloudRef.current = false;
           }, 400);
 
           setStatus('synced');
-          const timeStr = new Date(data.updatedAt).toLocaleTimeString('zh-TW');
+          const timeStr = new Date(resolvedCloudTime).toLocaleTimeString('zh-TW', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+          });
           setLastSyncedAt(timeStr);
           const editor = data.updatedBy || '旅伴';
           setLastEditor(editor);
-          setMessage(`已同步旅伴「${editor}」的最新編輯內容`);
-        } else if (!data?.state && !isCollaboratorOrGuest && !silent) {
-          // 僅限專案主人：雲端房間尚無資料時，主動將此專案初始化推上共編房間
+          setMessage(`已同步「${editor}」的最後儲存版本`);
+        } else if (
+          !silent &&
+          (!data?.state || (!isCollaboratorOrGuest && localTimestamp > cloudTimestamp + 500))
+        ) {
+          // 雲端尚無資料，或專案主人本地最後儲存時間較新（例：在大廳換了封面或離線編輯過）→ 以本地最新儲存為準推上雲端
           await pushToCloud();
         } else if (!silent) {
           setStatus('synced');
           if (data?.updatedBy) setLastEditor(data.updatedBy);
+          if (cloudUpdatedIso) {
+            setLastSyncedAt(
+              new Date(cloudUpdatedIso).toLocaleTimeString('zh-TW', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              })
+            );
+          }
           setMessage(
             data?.updatedBy
-              ? `目前已是最新版本（最後由「${data.updatedBy}」更新）`
+              ? `目前已是最新版本（最後由「${data.updatedBy}」儲存）`
               : '目前已是最新共編版本'
           );
         }
@@ -215,28 +304,42 @@ export const useCloudSync = (localBuildTime: string) => {
         }
       }
     },
-    [getEndpoint, importFromJSON, buildTime, localBuildTime, pushToCloud]
+    [
+      getEndpoint,
+      importFromJSON,
+      getSnapshot,
+      pushToCloud,
+      isCollaboratorOrGuest,
+      currentProjectId,
+      firebaseRoomId,
+      currentUser,
+      logout,
+      removeSharedProjectDeletedByOwner,
+    ]
   );
 
-  // 初次進入產生器或切換房間時，僅在「已開啟共同編輯」的專案拉取最新共編狀態
+  // 初次進入產生器或切換房間時，僅在「已開啟共同編輯」的專案依最後儲存時間同步
   useEffect(() => {
     if (activeView === 'generator' && currentProjectId && isCoEditActive) {
       syncWithCloud(false);
     }
   }, [activeView, currentProjectId, firebaseRoomId, isCoEditActive]);
 
-  // 當本地編輯內容變更且已開啟共同編輯時，防抖 1.5 秒自動推播至 /shared_rooms/ 共編房間
+  // 當本地編輯內容變更且已開啟共同編輯時，自動推播至 /shared_rooms/（封面變更 200ms 立即推播，一般文字 1.5 秒防抖）
   useEffect(() => {
     if (activeView !== 'generator' || !currentProjectId || !buildTime || !isCoEditActive) return;
     if (isApplyingCloudRef.current) return;
     if (buildTime === lastPushedBuildTimeRef.current) return;
 
+    const isCoverChanged = (coverUrl || '') !== lastPushedCoverRef.current;
+    const delayMs = isCoverChanged ? 200 : 1500;
+
     const timer = window.setTimeout(() => {
       pushToCloud();
-    }, 1500);
+    }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [buildTime, activeView, currentProjectId, isCoEditActive, pushToCloud]);
+  }, [buildTime, coverUrl, activeView, currentProjectId, isCoEditActive, pushToCloud]);
 
   // 視窗重新獲得焦點或每 15 秒背景輪詢檢查旅伴是否有新修改（僅限已開啟共編的專案）
   useEffect(() => {

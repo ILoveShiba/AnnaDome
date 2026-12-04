@@ -267,6 +267,15 @@ export const ProjectHubView: React.FC<ProjectHubViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-[0.83rem] text-slate-500 mb-1.5">
+            <span
+              className={`text-[10.5px] font-bold px-2 py-0.5 rounded-full border ${
+                project.tripType === 'domestic'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-sky-50 text-sky-800 border-sky-200'
+              }`}
+            >
+              {project.tripType === 'domestic' ? '🚗 國內' : '✈️ 國外'}
+            </span>
             <span>
               📅 {project.startDate || '未定'} ~ {project.endDate || '未定'}
             </span>
