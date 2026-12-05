@@ -95,14 +95,14 @@ export const PublicGuideView: React.FC<PublicGuideViewProps> = ({ shareId }) => 
   return (
     <div
       id="preview-modal-overlay"
-      className="fixed inset-0 z-50 bg-[#f7f6f3] flex flex-col w-screen h-screen overflow-hidden"
+      className="min-h-[100dvh] bg-[#f7f6f3] flex flex-col w-full"
     >
       <div
         id="preview-modal-dialog"
-        className="w-full h-full flex flex-col overflow-hidden bg-[#f7f6f3]"
+        className="w-full flex-1 flex flex-col bg-[#f7f6f3]"
       >
-        {/* 頂部全版標題列 */}
-        <div className="bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print shadow-xs">
+        {/* 頂部常駐置頂標題列（原生頁面捲動，iPhone Safari 往下滑可自動收合網址列） */}
+        <div className="sticky top-0 z-40 bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-base font-bold text-[#f4d068] truncate">
               {loading ? '載入旅遊手冊中...' : guideTitle || '旅遊手冊'}
@@ -144,8 +144,11 @@ export const PublicGuideView: React.FC<PublicGuideViewProps> = ({ shareId }) => 
           </div>
         </div>
 
-        {/* 中間捲動區（選項 A：全版畫面＋內容寬版置中 max-w-5xl） */}
-        <div id="preview-modal-body" className="flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4">
+        {/* 中間內容區（選項 A：全版畫面＋內容寬版置中 max-w-5xl） */}
+        <div
+          id="preview-modal-body"
+          className="flex-1 px-3 py-3 sm:px-6 sm:py-4"
+        >
           <div className="max-w-5xl mx-auto">
             {loading ? (
               <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-xs mt-6">
@@ -181,9 +184,9 @@ export const PublicGuideView: React.FC<PublicGuideViewProps> = ({ shareId }) => 
           </div>
         </div>
 
-        {/* 底部固定列：下載 PDF / 下載網頁 */}
+        {/* 底部操作列：隨頁面自然置底並保留 iPhone 底部安全距離，絕不被 Safari 懸浮網址列擋住 */}
         {!loading && !errorMsg && (
-          <div className="bg-white border-t border-slate-200 px-4 py-2.5 flex items-center justify-center gap-2.5 shrink-0 no-print">
+          <div className="bg-white border-t border-slate-200 px-3 sm:px-4 pt-3 preview-safe-bottom flex items-center justify-center gap-2.5 shrink-0 no-print">
             <button
               type="button"
               onClick={handleDownloadPdf}

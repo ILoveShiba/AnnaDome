@@ -130,7 +130,7 @@ export const PreviewModal: React.FC = () => {
   return (
     <div
       id="preview-modal-overlay"
-      className="fixed inset-0 z-50 bg-[#f7f6f3] w-screen h-screen flex flex-col overflow-hidden"
+      className="fixed inset-0 z-50 bg-[#f7f6f3] w-full flex flex-col overflow-hidden preview-fullscreen-shell"
     >
       <div
         id="preview-modal-dialog"
@@ -184,14 +184,17 @@ export const PreviewModal: React.FC = () => {
         </div>
 
         {/* 全版中間捲動區（選項 A：內容寬版置中 max-w-5xl） */}
-        <div id="preview-modal-body" className="flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4">
+        <div
+          id="preview-modal-body"
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 sm:px-6 sm:py-4"
+        >
           <div className="max-w-5xl mx-auto">
             <GuideContainer isEditable={false} isModalView={true} />
           </div>
         </div>
 
-        {/* 底部固定列：「🔗 分享手冊（免登入唯讀）」、「📄 下載 PDF」、「💾 下載網頁」 */}
-        <div className="bg-white border-t border-slate-200 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-center gap-2 sm:gap-3 shrink-0 no-print">
+        {/* 底部固定列：「🔗 分享手冊（免登入唯讀）」、「📄 下載 PDF」、「💾 下載網頁」（含 iPhone 底部安全區間距） */}
+        <div className="bg-white border-t border-slate-200 px-3 sm:px-4 pt-2.5 preview-safe-bottom flex flex-wrap items-center justify-center gap-2 sm:gap-3 shrink-0 no-print">
           <button
             type="button"
             disabled={isSharing}
