@@ -27,6 +27,7 @@ import {
   pushEntireHubToFirebase,
   pullEntireHubFromFirebase,
 } from '../services/hubCloudSync';
+import { publishPublicReadOnlyGuide } from '../services/publicShare';
 
 export const HUB_STORAGE_KEY = 'travel_projects_list';
 export const GUIDE_PREFIX = 'guide_data_';
@@ -2264,6 +2265,15 @@ export const useGuideStore = create<GuideState>()((set, get) => {
           ...syncResult,
           buildTime: nowIso,
         });
+      }
+
+      // 若此專案曾透過「🔗 分享手冊」發佈過唯讀連結，儲存時同步背景更新雲端唯讀手冊快照
+      const activePid = get().currentProjectId;
+      if (activePid) {
+        const sharedPubId = safeGetStorage(`travel_public_shared_id_${activePid}`);
+        if (sharedPubId && sharedPubId.trim()) {
+          publishPublicReadOnlyGuide(sharedPubId.trim(), get().getSnapshot()).catch(() => {});
+        }
       }
 
       if (!options?.archiveSamplesIfNeeded) {

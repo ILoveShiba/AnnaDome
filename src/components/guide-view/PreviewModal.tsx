@@ -1,27 +1,42 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { GuideContainer } from './GuideContainer';
 import { exportGuideToPdf, setAllAccordionsOpen } from '../../services/pdfExport';
 import { downloadSingleHtml } from '../../services/singleFileCompiler';
-import { useGuideStore } from '../../store/useGuideStore';
+import {
+  publishPublicReadOnlyGuide,
+  buildPublicViewShareMessage,
+} from '../../services/publicShare';
+import { useGuideStore, generateShortTripCode } from '../../store/useGuideStore';
+import { useAuthStore } from '../../store/useAuthStore';
+
+export const PUBLIC_SHARED_FLAG_PREFIX = 'travel_public_shared_id_';
 
 /**
- * 手冊即時預覽唯讀彈出視窗 (PreviewModal)
- * - 可從「旅行手冊一鍵產生器」頂部工具列的「👁️ 即時預覽」按鈕開啟
- * - 亦可從「專案大廳」各專案卡片的「📖 翻閱手冊」按鈕直接開啟（無需進入編輯模式）
- * - 下方固定呈現「📄 下載 PDF」與「💾 下載網頁」2 個按鈕
+ * 全版唯讀手冊預覽視窗 (PreviewModal)
+ * - 支援從編輯器右下角「👁️ 即時預覽」或專案大廳「📖 翻閱手冊」開啟
+ * - 頂部顯示專案標題、「唯讀」標籤與「編輯 / 全展開 / 全收合 / ✕」
+ * - 底部提供「🔗 分享手冊（免登入唯讀連結）」、「📄 下載 PDF」與「💾 下載網頁」
  */
 export const PreviewModal: React.FC = () => {
   const isPreviewModalOpen = useGuideStore((s) => s.isPreviewModalOpen);
   const setPreviewModalOpen = useGuideStore((s) => s.setPreviewModalOpen);
   const activeView = useGuideStore((s) => s.activeView);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
+  const firebaseRoomId = useGuideStore((s) => s.firebaseRoomId);
+  const projects = useGuideStore((s) => s.projects);
   const openProjectInGenerator = useGuideStore((s) => s.openProjectInGenerator);
   const guideTitle = useGuideStore((s) => s.guideTitle);
+  const startDate = useGuideStore((s) => s.startDate);
   const getSnapshot = useGuideStore((s) => s.getSnapshot);
   const saveCurrentProjectToHub = useGuideStore((s) => s.saveCurrentProjectToHub);
+  const currentUser = useAuthStore((s) => s.currentUser);
+
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareToast, setShareToast] = useState('');
 
   useEffect(() => {
     if (isPreviewModalOpen) {
+      setShareToast('');
       setTimeout(() => {
         setAllAccordionsOpen(false);
       }, 60);
@@ -29,6 +44,8 @@ export const PreviewModal: React.FC = () => {
   }, [isPreviewModalOpen]);
 
   if (!isPreviewModalOpen) return null;
+
+  const isGuest = currentUser?.role === 'guest';
 
   const handleEditGuide = () => {
     setPreviewModalOpen(false);
@@ -38,88 +55,169 @@ export const PreviewModal: React.FC = () => {
   };
 
   const handleDownloadPdf = () => {
-    saveCurrentProjectToHub();
+    if (!isGuest) saveCurrentProjectToHub();
     exportGuideToPdf();
   };
 
   const handleDownloadHtml = () => {
-    saveCurrentProjectToHub();
+    if (!isGuest) saveCurrentProjectToHub();
     downloadSingleHtml(getSnapshot());
+  };
+
+  const copyTextToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+  };
+
+  const handleShareReadOnlyHandbook = async () => {
+    if (isSharing) return;
+    setIsSharing(true);
+    try {
+      if (!isGuest) saveCurrentProjectToHub();
+      const snapshot = getSnapshot();
+      const existingMeta = projects.find((p) => p.id === currentProjectId);
+      const storedShareKey = currentProjectId
+        ? `${PUBLIC_SHARED_FLAG_PREFIX}${currentProjectId}`
+        : '';
+      let savedShareId = '';
+      if (storedShareKey) {
+        try {
+          savedShareId = localStorage.getItem(storedShareKey) || '';
+        } catch {}
+      }
+
+      const shareId = (
+        savedShareId ||
+        firebaseRoomId ||
+        existingMeta?.roomId ||
+        currentProjectId ||
+        generateShortTripCode(projects.map((p) => p.id))
+      ).trim();
+
+      const res = await publishPublicReadOnlyGuide(shareId, snapshot);
+      if (!res.ok) {
+        alert(`⚠️ ${res.message}`);
+        return;
+      }
+
+      if (storedShareKey) {
+        try {
+          localStorage.setItem(storedShareKey, shareId);
+        } catch {}
+      }
+
+      const { text } = buildPublicViewShareMessage(
+        shareId,
+        snapshot.guideTitle || guideTitle,
+        snapshot.startDate || startDate || existingMeta?.startDate
+      );
+      await copyTextToClipboard(text);
+      setShareToast('✅ 已複製連結！');
+      window.setTimeout(() => setShareToast(''), 3000);
+    } finally {
+      setIsSharing(false);
+    }
   };
 
   return (
     <div
       id="preview-modal-overlay"
-      className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4"
-      onClick={() => setPreviewModalOpen(false)}
+      className="fixed inset-0 z-50 bg-[#f7f6f3] w-screen h-screen flex flex-col overflow-hidden"
     >
       <div
         id="preview-modal-dialog"
-        className="bg-[#f7f6f3] border border-slate-300 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
+        className="w-full h-full flex flex-col overflow-hidden bg-[#f7f6f3]"
       >
-        {/* 彈窗頂部標題列 */}
-        <div className="bg-[#0f172a] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print">
+        {/* 全版頂部標題列 */}
+        <div className="bg-[#0f172a] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0 no-print shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-base font-bold text-[#f4d068] truncate">
-              📖 手冊即時預覽：{guideTitle || '未命名旅程'}
+              {guideTitle || '未命名旅程'}
             </span>
-            <span className="text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700 whitespace-nowrap">
-              唯讀檢視模式
+            <span className="text-[11px] bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full border border-slate-700 whitespace-nowrap shrink-0">
+              唯讀
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleEditGuide}
-              title="切換至雙欄編輯器修改此手冊"
-              className="bg-blue-600/90 hover:bg-blue-500 text-white border border-blue-400/40 px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer transition-colors"
+              title="切換至編輯器修改此手冊"
+              className="bg-blue-600/90 hover:bg-blue-500 text-white border border-blue-400/40 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer transition-colors"
             >
-              ✏️ 編輯手冊
+              編輯
             </button>
             <button
               type="button"
               onClick={() => setAllAccordionsOpen(true)}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              title="展開全部章節"
+              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
             >
-              📂 全部展開
+              全展開
             </button>
             <button
               type="button"
               onClick={() => setAllAccordionsOpen(false)}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer"
+              title="收合全部章節"
+              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
             >
-              📁 全部收合
+              全收合
             </button>
             <button
               type="button"
               onClick={() => setPreviewModalOpen(false)}
-              className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1 rounded-lg text-xs font-bold cursor-pointer ml-1"
+              title="關閉預覽"
+              className="bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-md text-xs font-bold cursor-pointer ml-0.5"
             >
-              ✕ 關閉視窗
+              ✕
             </button>
           </div>
         </div>
 
-        {/* 彈窗中間：唯讀手冊內容捲動區 */}
-        <div className="flex-1 overflow-y-auto p-2.5 sm:p-3.5">
-          <GuideContainer isEditable={false} isModalView={true} />
+        {/* 全版中間捲動區（選項 A：內容寬版置中 max-w-5xl） */}
+        <div id="preview-modal-body" className="flex-1 overflow-y-auto px-3 py-3 sm:px-6 sm:py-4">
+          <div className="max-w-5xl mx-auto">
+            <GuideContainer isEditable={false} isModalView={true} />
+          </div>
         </div>
 
-        {/* 彈窗下方：固定呈現「📄 下載 PDF」與「💾 下載網頁」2 個按鈕 */}
-        <div className="bg-white border-t border-slate-200 px-4 py-3 flex items-center justify-center gap-3 shrink-0 no-print">
+        {/* 底部固定列：「🔗 分享手冊（免登入唯讀）」、「📄 下載 PDF」、「💾 下載網頁」 */}
+        <div className="bg-white border-t border-slate-200 px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-center gap-2 sm:gap-3 shrink-0 no-print">
+          <button
+            type="button"
+            disabled={isSharing}
+            onClick={handleShareReadOnlyHandbook}
+            title="產生免登入唯讀手冊分享連結並複製邀請訊息"
+            className={`flex-1 min-w-[130px] max-w-xs py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-60 ${
+              shareToast
+                ? 'bg-emerald-600 hover:bg-emerald-700'
+                : 'bg-[#c86d51] hover:bg-[#b55e43]'
+            }`}
+          >
+            <span>{isSharing ? '⏳ 產生中...' : shareToast || '🔗 分享手冊'}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleDownloadPdf}
-            className="flex-1 max-w-xs py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-slate-700 hover:bg-slate-800 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs"
+            className="flex-1 min-w-[120px] max-w-xs py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-700 hover:bg-slate-800 transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs"
           >
             📄 下載 PDF
           </button>
+
           <button
             type="button"
             onClick={handleDownloadHtml}
-            className="flex-1 max-w-xs py-2.5 px-4 rounded-xl text-sm font-bold text-white bg-[#1a2a3a] hover:bg-[#0f172a] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs"
+            className="flex-1 min-w-[120px] max-w-xs py-2.5 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-[#1a2a3a] hover:bg-[#0f172a] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs"
           >
             💾 下載網頁
           </button>

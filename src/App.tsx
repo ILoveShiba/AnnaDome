@@ -19,6 +19,7 @@ import { CouponManager } from './components/studio/CouponManager';
 import { DocManager } from './components/studio/DocManager';
 import { NoteManager } from './components/studio/NoteManager';
 import { PreviewModal } from './components/guide-view/PreviewModal';
+import { PublicGuideView } from './components/guide-view/PublicGuideView';
 import { usePreviewSync } from './services/previewSync';
 import { useGuideStore } from './store/useGuideStore';
 import { useAuthStore } from './store/useAuthStore';
@@ -26,7 +27,7 @@ import { useAutoSave } from './hooks/useAutoSave';
 import { useCloudSync } from './hooks/useCloudSync';
 import { checkMemberDisabledStatus } from './services/memberRegistry';
 
-export const App: React.FC = () => {
+const MainWorkspaceApp: React.FC = () => {
   const [dragDayIdx, setDragDayIdx] = useState<number | null>(null);
   const [activeSectionId, setActiveSectionId] = useState<string>('studio-sec-0');
   // 第一層 9 大章節手風琴互斥展開狀態（預設僅 0. 基本區塊展開）
@@ -468,6 +469,25 @@ export const App: React.FC = () => {
       </div>
     </div>
   );
+};
+
+export const App: React.FC = () => {
+  const [publicViewId] = useState<string | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const v = (params.get('view') || '').trim();
+      return v || null;
+    } catch {
+      return null;
+    }
+  });
+
+  // 透過「🔗 分享手冊 (?view=xxx)」開啟時，免登入直接進入全版唯讀手冊模式
+  if (publicViewId) {
+    return <PublicGuideView shareId={publicViewId} />;
+  }
+
+  return <MainWorkspaceApp />;
 };
 
 export default App;

@@ -53,6 +53,7 @@ details > summary::-webkit-details-marker {
   #guide-preview-container,
   #preview-modal-overlay,
   #preview-modal-dialog,
+  #preview-modal-body,
   #guide-modal-preview-container {
     display: block !important;
     position: static !important;
