@@ -22,6 +22,7 @@ export interface ProjectMeta {
   isCoEditing?: boolean;
   isSharedWithMe?: boolean;
   roomId?: string;
+  publicShareId?: string;
   collaborators?: CollaboratorEntry[];
 }
 
@@ -132,6 +133,7 @@ export interface TravelGuideData {
   ownerId?: string;
   ownerName?: string;
   isCoEditing?: boolean;
+  publicShareId?: string;
   collaborators?: CollaboratorEntry[];
   kickedCollaboratorIds?: string[];
 

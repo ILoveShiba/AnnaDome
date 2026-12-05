@@ -79,7 +79,9 @@ export async function publishPublicReadOnlyGuide(
 }
 
 /**
- * 免登入讀取唯讀手冊快照（優先查 /public_guides/，若無則嘗試相容讀取 /shared_rooms/）
+ * 免登入讀取最新唯讀手冊快照：
+ * - 同時平行讀取 /public_guides/<shareId> 與 /shared_rooms/<shareId>（強制 cache: 'no-store' 避開 iOS Safari 快取）
+ * - 嚴格比較 updatedAt 時間戳，永遠回傳「最後儲存時間最新」的那一份，確保共編或主帳號修改後立即同步
  */
 export async function fetchPublicReadOnlyGuide(shareId: string): Promise<{
   ok: boolean;
@@ -92,31 +94,50 @@ export async function fetchPublicReadOnlyGuide(shareId: string): Promise<{
     return { ok: false, message: '分享連結缺少手冊代碼。' };
   }
 
+  const tsParam = `?t=${Date.now()}`;
+  const fetchJsonNoCache = async (url: string): Promise<any> => {
+    try {
+      const res = await fetch(`${url}${tsParam}`, { cache: 'no-store' });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  };
+
   try {
-    let data: any = null;
-    const pubRes = await fetch(getPublicGuideEndpoint(cleanId));
-    if (pubRes.ok) {
-      data = await pubRes.json();
-    }
+    const [pubData, roomData] = await Promise.all([
+      fetchJsonNoCache(getPublicGuideEndpoint(cleanId)),
+      fetchJsonNoCache(getSharedRoomFallbackEndpoint(cleanId)),
+    ]);
 
-    if (!data || !data.state) {
-      const fallbackRes = await fetch(getSharedRoomFallbackEndpoint(cleanId));
-      if (fallbackRes.ok) {
-        data = await fallbackRes.json();
-      }
-    }
+    // 若原共編房明確標記為已被主人刪除且沒有較新的公開快照，提示已刪除
+    const pubValid = Boolean(pubData && pubData.deletedByOwner !== true && pubData.state);
+    const roomValid = Boolean(roomData && roomData.deletedByOwner !== true && roomData.state);
 
-    if (!data || data.deletedByOwner === true || !data.state) {
+    if (!pubValid && !roomValid) {
       return {
         ok: false,
         message: '找不到這份旅遊手冊，可能尚未發佈、已被刪除或連結代碼有誤。',
       };
     }
 
+    const parseMs = (obj: any): number => {
+      const iso = obj?.updatedAt || obj?.state?.buildTime || '';
+      if (!iso) return 0;
+      const ms = new Date(iso).getTime();
+      return isNaN(ms) ? 0 : ms;
+    };
+
+    let chosen = pubValid ? pubData : roomData;
+    if (pubValid && roomValid) {
+      chosen = parseMs(roomData) > parseMs(pubData) ? roomData : pubData;
+    }
+
     return {
       ok: true,
-      guideData: data.state as TravelGuideData,
-      updatedAt: data.updatedAt || data.state?.buildTime || '',
+      guideData: chosen.state as TravelGuideData,
+      updatedAt: chosen.updatedAt || chosen.state?.buildTime || '',
     };
   } catch (err) {
     console.warn('fetchPublicReadOnlyGuide error:', err);

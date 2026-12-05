@@ -17,66 +17,113 @@ export interface PublicGuideViewProps {
  */
 export const PublicGuideView: React.FC<PublicGuideViewProps> = ({ shareId }) => {
   const [loading, setLoading] = useState<boolean>(true);
+  const [refreshing, setRefreshing] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [loadedGuide, setLoadedGuide] = useState<TravelGuideData | null>(null);
+  const [lastUpdatedLabel, setLastUpdatedLabel] = useState<string>('');
 
   const guideTitle = useGuideStore((s) => s.guideTitle);
 
-  const loadGuide = useCallback(async () => {
-    setLoading(true);
-    setErrorMsg('');
-    const res = await fetchPublicReadOnlyGuide(shareId);
-    if (!res.ok || !res.guideData) {
-      setErrorMsg(res.message || '找不到此旅遊手冊。');
-      setLoadedGuide(null);
+  const loadGuide = useCallback(
+    async (silent = false) => {
+      if (!silent) {
+        if (!loadedGuide) setLoading(true);
+        else setRefreshing(true);
+        setErrorMsg('');
+      }
+      const res = await fetchPublicReadOnlyGuide(shareId);
+      if (!res.ok || !res.guideData) {
+        if (!silent) {
+          setErrorMsg(res.message || '找不到此旅遊手冊。');
+          setLoadedGuide(null);
+          setLoading(false);
+          setRefreshing(false);
+        }
+        return;
+      }
+
+      const g = res.guideData;
+      const isInitialLoad = !loadedGuide;
+      setLoadedGuide(g);
+      if (res.updatedAt) {
+        try {
+          const dt = new Date(res.updatedAt);
+          if (!isNaN(dt.getTime())) {
+            setLastUpdatedLabel(
+              dt.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
+            );
+          }
+        } catch {}
+      }
+
+      // 僅更新記憶體內狀態供唯讀預覽元件渲染，完全不寫入 localStorage
+      useGuideStore.setState({
+        tripType: g.tripType || 'international',
+        guideTitle: g.guideTitle || '',
+        guideSubtitle: g.guideSubtitle || '',
+        guideSummary: g.guideSummary || '',
+        companions: g.companions || '',
+        startDate: g.startDate || '',
+        endDate: g.endDate || '',
+        coverUrl: g.coverUrl || '',
+        flights: Array.isArray(g.flights) ? g.flights : [],
+        flightInTime: g.flightInTime || '',
+        flightInNo: g.flightInNo || '',
+        flightInDep: g.flightInDep || '',
+        flightInArr: g.flightInArr || '',
+        flightOutTime: g.flightOutTime || '',
+        flightOutNo: g.flightOutNo || '',
+        flightOutDep: g.flightOutDep || '',
+        flightOutArr: g.flightOutArr || '',
+        hotels: Array.isArray(g.hotels) ? g.hotels : [],
+        days: Array.isArray(g.days) ? g.days : [],
+        shopping: Array.isArray(g.shopping) ? g.shopping : [],
+        coupons: Array.isArray(g.coupons) ? g.coupons : [],
+        docs: Array.isArray(g.docs) ? g.docs : [],
+        generalNote: g.generalNote || '',
+        firebaseDbUrl: '',
+        firebaseRoomId: shareId,
+        isCoEditing: false,
+      });
+
+      try {
+        document.title = `${g.guideTitle || '旅遊手冊'} | 唯讀手冊`;
+      } catch {}
+
       setLoading(false);
-      return;
-    }
-
-    const g = res.guideData;
-    setLoadedGuide(g);
-    // 僅更新記憶體內狀態供唯讀預覽元件渲染，完全不寫入 localStorage
-    useGuideStore.setState({
-      tripType: g.tripType || 'international',
-      guideTitle: g.guideTitle || '',
-      guideSubtitle: g.guideSubtitle || '',
-      guideSummary: g.guideSummary || '',
-      companions: g.companions || '',
-      startDate: g.startDate || '',
-      endDate: g.endDate || '',
-      coverUrl: g.coverUrl || '',
-      flights: Array.isArray(g.flights) ? g.flights : [],
-      flightInTime: g.flightInTime || '',
-      flightInNo: g.flightInNo || '',
-      flightInDep: g.flightInDep || '',
-      flightInArr: g.flightInArr || '',
-      flightOutTime: g.flightOutTime || '',
-      flightOutNo: g.flightOutNo || '',
-      flightOutDep: g.flightOutDep || '',
-      flightOutArr: g.flightOutArr || '',
-      hotels: Array.isArray(g.hotels) ? g.hotels : [],
-      days: Array.isArray(g.days) ? g.days : [],
-      shopping: Array.isArray(g.shopping) ? g.shopping : [],
-      coupons: Array.isArray(g.coupons) ? g.coupons : [],
-      docs: Array.isArray(g.docs) ? g.docs : [],
-      generalNote: g.generalNote || '',
-      firebaseDbUrl: '',
-      firebaseRoomId: shareId,
-      isCoEditing: false,
-    });
-
-    try {
-      document.title = `${g.guideTitle || '旅遊手冊'} | 唯讀手冊`;
-    } catch {}
-
-    setLoading(false);
-    setTimeout(() => {
-      setAllAccordionsOpen(false);
-    }, 60);
-  }, [shareId]);
+      setRefreshing(false);
+      if (isInitialLoad) {
+        setTimeout(() => {
+          setAllAccordionsOpen(false);
+        }, 60);
+      }
+    },
+    [shareId, loadedGuide]
+  );
 
   useEffect(() => {
-    loadGuide();
+    loadGuide(false);
+  }, [shareId]);
+
+  // 切回分頁（手機喚醒 Safari）或每 30 秒靜默檢查最新版本，自動更新手冊內容
+  useEffect(() => {
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        loadGuide(true);
+      }
+    };
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadGuide(true);
+      }
+    }, 30000);
+    return () => {
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.clearInterval(timer);
+    };
   }, [loadGuide]);
 
   const handleDownloadPdf = () => {
@@ -135,11 +182,16 @@ export const PublicGuideView: React.FC<PublicGuideViewProps> = ({ shareId }) => 
             )}
             <button
               type="button"
-              onClick={loadGuide}
-              title="重新讀取最新手冊內容"
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
+              disabled={refreshing}
+              onClick={() => loadGuide(false)}
+              title={
+                lastUpdatedLabel
+                  ? `重新讀取最新手冊內容（最後更新 ${lastUpdatedLabel}）`
+                  : '重新讀取最新手冊內容'
+              }
+              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-55 text-slate-200 border border-slate-700 px-2.5 py-1 rounded-md text-xs font-semibold cursor-pointer"
             >
-              🔄 更新
+              {refreshing ? '⏳ 更新中' : '🔄 更新'}
             </button>
           </div>
         </div>
@@ -165,7 +217,7 @@ export const PublicGuideView: React.FC<PublicGuideViewProps> = ({ shareId }) => 
                 <div className="pt-2 flex items-center justify-center gap-2">
                   <button
                     type="button"
-                    onClick={loadGuide}
+                    onClick={() => loadGuide(false)}
                     className="px-4 py-2 rounded-xl bg-[#475569] hover:bg-[#334155] text-white text-xs font-bold cursor-pointer"
                   >
                     🔄 重新載入

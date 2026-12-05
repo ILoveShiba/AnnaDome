@@ -23,10 +23,12 @@ export const PreviewModal: React.FC = () => {
   const activeView = useGuideStore((s) => s.activeView);
   const currentProjectId = useGuideStore((s) => s.currentProjectId);
   const firebaseRoomId = useGuideStore((s) => s.firebaseRoomId);
+  const publicShareId = useGuideStore((s) => s.publicShareId) || '';
   const projects = useGuideStore((s) => s.projects);
   const openProjectInGenerator = useGuideStore((s) => s.openProjectInGenerator);
   const guideTitle = useGuideStore((s) => s.guideTitle);
   const startDate = useGuideStore((s) => s.startDate);
+  const updateField = useGuideStore((s) => s.updateField);
   const getSnapshot = useGuideStore((s) => s.getSnapshot);
   const saveCurrentProjectToHub = useGuideStore((s) => s.saveCurrentProjectToHub);
   const currentUser = useAuthStore((s) => s.currentUser);
@@ -95,14 +97,19 @@ export const PreviewModal: React.FC = () => {
       }
 
       const shareId = (
+        publicShareId ||
         savedShareId ||
+        existingMeta?.publicShareId ||
         firebaseRoomId ||
         existingMeta?.roomId ||
         currentProjectId ||
         generateShortTripCode(projects.map((p) => p.id))
       ).trim();
 
-      const res = await publishPublicReadOnlyGuide(shareId, snapshot);
+      const res = await publishPublicReadOnlyGuide(shareId, {
+        ...snapshot,
+        publicShareId: shareId,
+      });
       if (!res.ok) {
         alert(`⚠️ ${res.message}`);
         return;
@@ -112,6 +119,9 @@ export const PreviewModal: React.FC = () => {
         try {
           localStorage.setItem(storedShareKey, shareId);
         } catch {}
+      }
+      if (!isGuest && publicShareId !== shareId) {
+        updateField('publicShareId', shareId);
       }
 
       const { text } = buildPublicViewShareMessage(

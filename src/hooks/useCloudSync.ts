@@ -9,6 +9,7 @@ import {
   ADMIN_USER_ID,
 } from '../store/useAuthStore';
 import { PRESET_COVERS } from '../services/imageUtils';
+import { publishPublicReadOnlyGuide } from '../services/publicShare';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline' | 'error';
 
@@ -141,6 +142,16 @@ export const useCloudSync = (localBuildTime: string) => {
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
+      // 若此共編專案同時發佈過免登入唯讀手冊，同步更新 /public_guides/<shareId>.json
+      const pubShareId = (
+        sanitizedState.publicShareId ||
+        currentProjectMeta?.publicShareId ||
+        ''
+      ).trim();
+      if (pubShareId) {
+        publishPublicReadOnlyGuide(pubShareId, sanitizedState).catch(() => {});
+      }
+
       // 若推播期間本地沒有再產生更新的修改，同步將本地 buildTime 與基準時間戳對齊為此最後儲存時間
       lastPushedBuildTimeRef.current = nowIso;
       lastPushedCoverRef.current = safeCoverUrl || '';
@@ -193,7 +204,7 @@ export const useCloudSync = (localBuildTime: string) => {
 
       if (!silent) setStatus('syncing');
       try {
-        const res = await fetch(endpoint);
+        const res = await fetch(`${endpoint}?t=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 

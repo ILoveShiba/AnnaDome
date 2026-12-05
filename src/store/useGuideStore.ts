@@ -1369,6 +1369,7 @@ export const useGuideStore = create<GuideState>()((set, get) => {
       ownerId: resolvedOwnerId,
       ownerName: resolvedOwnerName,
       isCoEditing: resolvedIsCoEditing,
+      publicShareId: s.publicShareId || existingMeta?.publicShareId || '',
       collaborators: resolvedCollaborators,
       kickedCollaboratorIds: resolvedKickedIds,
       guideTitle: s.guideTitle,
@@ -1456,6 +1457,7 @@ export const useGuideStore = create<GuideState>()((set, get) => {
       isCoEditing: resolvedIsCoEditing,
       isSharedWithMe: Boolean(existingMeta?.isSharedWithMe),
       roomId: s.firebaseRoomId || existingMeta?.roomId || pid,
+      publicShareId: s.publicShareId || existingMeta?.publicShareId || '',
       collaborators: resolvedCollaborators,
     };
 
@@ -1484,6 +1486,26 @@ export const useGuideStore = create<GuideState>()((set, get) => {
 
     // 若已設定 Firebase 雲端網址，自動背景推播至 Firebase（含 Base64 封面圖）
     scheduleAutoPushHubToFirebase(userId, username, cleanedProjects, immediate);
+
+    // 若此專案曾透過「🔗 分享手冊」發佈過公開唯讀連結，背景防抖同步刷新 /public_guides/<shareId>.json
+    const resolvedPubShareId = (
+      s.publicShareId ||
+      existingMeta?.publicShareId ||
+      safeGetStorage(`travel_public_shared_id_${pid}`) ||
+      ''
+    ).trim();
+    if (resolvedPubShareId) {
+      if (immediate) {
+        publishPublicReadOnlyGuide(resolvedPubShareId, snapshot).catch(() => {});
+      } else {
+        if ((window as any).__publicGuidePushTimer) {
+          clearTimeout((window as any).__publicGuidePushTimer);
+        }
+        (window as any).__publicGuidePushTimer = setTimeout(() => {
+          publishPublicReadOnlyGuide(resolvedPubShareId, snapshot).catch(() => {});
+        }, 1200);
+      }
+    }
 
     return {
       projects: cleanedProjects,
@@ -1649,6 +1671,9 @@ export const useGuideStore = create<GuideState>()((set, get) => {
           loadedData.isCoEditing = true;
         }
         if (projectMeta.roomId) loadedData.firebaseRoomId = projectMeta.roomId;
+        if (projectMeta.publicShareId && !loadedData.publicShareId) {
+          loadedData.publicShareId = projectMeta.publicShareId;
+        }
         if (
           projectMeta.collaborators &&
           (!loadedData.collaborators || loadedData.collaborators.length === 0)
@@ -1700,6 +1725,9 @@ export const useGuideStore = create<GuideState>()((set, get) => {
           loadedData.isCoEditing = true;
         }
         if (projectMeta.roomId) loadedData.firebaseRoomId = projectMeta.roomId;
+        if (projectMeta.publicShareId && !loadedData.publicShareId) {
+          loadedData.publicShareId = projectMeta.publicShareId;
+        }
         if (
           projectMeta.collaborators &&
           (!loadedData.collaborators || loadedData.collaborators.length === 0)
@@ -1792,6 +1820,17 @@ export const useGuideStore = create<GuideState>()((set, get) => {
             getGlobalFirebaseUrlForUser(userId)
           ).catch(() => {});
         }
+      }
+
+      // 6. 若此專案曾透過「🔗 分享手冊」發佈過唯讀連結，同步立即更新公開唯讀封面
+      const pubShareId = (
+        updatedGuide.publicShareId ||
+        targetMeta?.publicShareId ||
+        safeGetStorage(`travel_public_shared_id_${projectId}`) ||
+        ''
+      ).trim();
+      if (pubShareId) {
+        publishPublicReadOnlyGuide(pubShareId, { ...updatedGuide, buildTime: nowIso }).catch(() => {});
       }
     },
 
@@ -2270,9 +2309,15 @@ export const useGuideStore = create<GuideState>()((set, get) => {
       // 若此專案曾透過「🔗 分享手冊」發佈過唯讀連結，儲存時同步背景更新雲端唯讀手冊快照
       const activePid = get().currentProjectId;
       if (activePid) {
-        const sharedPubId = safeGetStorage(`travel_public_shared_id_${activePid}`);
-        if (sharedPubId && sharedPubId.trim()) {
-          publishPublicReadOnlyGuide(sharedPubId.trim(), get().getSnapshot()).catch(() => {});
+        const activeMeta = get().projects.find((p) => p.id === activePid);
+        const sharedPubId = (
+          get().publicShareId ||
+          activeMeta?.publicShareId ||
+          safeGetStorage(`travel_public_shared_id_${activePid}`) ||
+          ''
+        ).trim();
+        if (sharedPubId) {
+          publishPublicReadOnlyGuide(sharedPubId, get().getSnapshot()).catch(() => {});
         }
       }
 
@@ -3115,6 +3160,7 @@ export const useGuideStore = create<GuideState>()((set, get) => {
         ownerId: s.ownerId || userId,
         ownerName: s.ownerName || useAuthStore.getState().currentUser?.username || 'admin',
         isCoEditing: Boolean(s.isCoEditing),
+        publicShareId: s.publicShareId || '',
         collaborators: Array.isArray(s.collaborators) ? s.collaborators : [],
         kickedCollaboratorIds: Array.isArray(s.kickedCollaboratorIds) ? s.kickedCollaboratorIds : [],
         guideTitle: s.guideTitle,
